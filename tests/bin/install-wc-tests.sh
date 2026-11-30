@@ -36,6 +36,10 @@
 #   REPAIR_DB_PORT    wait for DB to accept TCP connections (no rebuild)
 # Any of REPAIR_WC, REPAIR_WP, REPAIR_DB also drops and recreates this
 # plugin's test database.
+#
+# Run by hand, a DB repair first claims the test DB. If another test run uses
+# it, the script stops at once with exit code 75 and names that run.
+# WC_TEST_DB_WAIT=1 waits for that run instead.
 
 set -e
 
@@ -44,6 +48,10 @@ trap 'echo "❌ install-wc-tests.sh failed on line $LINENO."; exit 1' ERR
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 COMPOSE_FILE="$PROJECT_ROOT/tests/docker-compose.yml"
+# Every docker compose call passes -p "$WC_TEST_COMPOSE_PROJECT" (test-config.sh).
+# Without it, a COMPOSE_PROJECT_NAME in the shell or in a tests/.env wins over
+# the compose file's `name:`, and the DB repair (`down -v --remove-orphans`)
+# acts on that other project.
 
 # shellcheck disable=SC1091
 source "$SCRIPT_DIR/test-config.sh"
@@ -108,8 +116,10 @@ WP_CORE_ZIP_URL=""
 # exit, together with any shared-tree lock this script still holds.
 mkdir -p "$TEST_TMP_DIR"
 SHIM_DIR="$(mktemp -d "${TEST_TMP_DIR}/${WC_TEST_COMPOSE_PROJECT}-mysql-shim.XXXXXX")"
+DB_CLAIMED=0
 _cleanup() {
     st_unlock
+    [ "$DB_CLAIMED" = 0 ] || st_unregister "$TEST_DB_KEY_PROJECT" "$TEST_DB_KEY_PORT"
     rm -rf "$SHIM_DIR"
 }
 trap _cleanup EXIT
@@ -137,7 +147,7 @@ while [ \$# -gt 0 ]; do
         *) args+=("\$1"); shift ;;
     esac
 done
-exec docker compose -f "$COMPOSE_FILE" exec -T test_db sh -c \\
+exec docker compose -p "$WC_TEST_COMPOSE_PROJECT" -f "$COMPOSE_FILE" exec -T test_db sh -c \\
     'if command -v "\$1" > /dev/null 2>&1; then b="\$1"; else b="\$2"; fi; shift 2; exec "\$b" "\$@"' \\
     sh $_bin $_alt --host=127.0.0.1 --port=3306 --protocol=tcp \\
     \${args[@]+"\${args[@]}"}
@@ -173,11 +183,15 @@ printf "   %-30s %s\n" "Test database (recreate)"      "$([[ $REPAIR_TEST_DB == 
 printf "   %-30s %s\n" "WC source tree (shared)"       "$([[ $REPAIR_WC == 1 ]]      && echo YES || echo skip)"
 printf "   %-30s %s\n" "WP core + tests lib (shared)"  "$([[ $REPAIR_WP == 1 ]]      && echo YES || echo skip)"
 
+# The setup log holds every step of this repair (CI shows it on a failure), so
+# each step appends to it under its own heading. It starts empty here.
+: > "$TEST_SETUP_LOG"
 run_quiet() {
     local label="$1"
     shift
     printf "   %-50s" "$label"
-    if "$@" > "$TEST_SETUP_LOG" 2>&1; then
+    printf '\n==> %s\n' "$label" >> "$TEST_SETUP_LOG"
+    if "$@" >> "$TEST_SETUP_LOG" 2>&1; then
         echo "✅"
     else
         echo "❌"
@@ -215,13 +229,27 @@ url_exists() {
 # Per-plugin state (no lock)
 # ===========================================================================
 
+# The DB is per plugin, but another checkout of this plugin (or a second run
+# in this one) can use the same compose project or port. Run by hand, claim
+# the DB first, so the repair does not delete the tables of a running suite
+# (see st_db_claim). While another run uses the DB, stop at once with exit
+# code 75 and name that run, or, with WC_TEST_DB_WAIT=1, wait until it ends.
+# Started by run-tests.sh, which already claimed it for this run, the owner
+# is run-tests.sh, not this process.
+if [[ "$REPAIR_DB" == "1" || "$REPAIR_TEST_DB" == "1" || "$REPAIR_DB_PORT" == "1" ]] \
+        && [[ "$TEST_ENV_OWNER_PID" == "$$" ]]; then
+    # `|| exit $?` keeps the exit code: the ERR trap would make it 1.
+    st_db_claim "$PROJECT_ROOT" "$TEST_DB_KEY_PROJECT" "$TEST_DB_KEY_PORT" || exit $?
+    DB_CLAIMED=1
+fi
+
 # ---------------------------------------------------------------------------
 # DB container
 # ---------------------------------------------------------------------------
 if [[ "$REPAIR_DB" == "1" ]]; then
     echo
     echo "▶️  Recreating DB container (wiping volume to avoid stale state)..."
-    docker compose -f "$COMPOSE_FILE" down -v --remove-orphans 2>/dev/null || true
+    docker compose -p "$WC_TEST_COMPOSE_PROJECT" -f "$COMPOSE_FILE" down -v --remove-orphans 2>/dev/null || true
     # A container with our pinned name that `down` could not see belongs to an
     # older compose project of this same plugin (before `name:` was pinned).
     # It would block `up -d` on the name and port, so remove it.
@@ -232,8 +260,8 @@ fi
 # file (Adminer) whose port is busy cannot fail the repair. Then start the
 # rest, but only warn if that fails: the tests need only the DB.
 if [[ "$REPAIR_DB" == "1" || "$REPAIR_TEST_DB" == "1" || "$REPAIR_DB_PORT" == "1" ]]; then
-    docker compose -f "$COMPOSE_FILE" up -d test_db > /dev/null
-    if ! docker compose -f "$COMPOSE_FILE" up -d > /dev/null 2>&1; then
+    docker compose -p "$WC_TEST_COMPOSE_PROJECT" -f "$COMPOSE_FILE" up -d test_db > /dev/null
+    if ! docker compose -p "$WC_TEST_COMPOSE_PROJECT" -f "$COMPOSE_FILE" up -d > /dev/null 2>&1; then
         echo "   ⚠️  The DB is up, but another service in tests/docker-compose.yml did not start (is the Adminer port in use?). The tests do not need it."
     fi
 fi
@@ -254,7 +282,7 @@ wait_for_db() {
         sleep 1
     done
     echo "❌ (timed out after ${attempts}s)"
-    docker compose -f "$COMPOSE_FILE" logs --tail=20 test_db || true
+    docker compose -p "$WC_TEST_COMPOSE_PROJECT" -f "$COMPOSE_FILE" logs --tail=20 test_db || true
     return 1
 }
 
@@ -397,12 +425,33 @@ new_partial_dir() {
     printf '%s\n' "$partial"
 }
 
+# move_into_place <partial> <tree> — rename <partial>/tree to <tree>. The old
+# tree was deleted just before, so <tree> must not exist. If it does, a process
+# still writes there (for example WooCommerce's post-install composer of an
+# earlier repair, still running), and mv would put the new tree inside that
+# folder. So stop instead, also when the folder comes back during the mv.
 move_into_place() {
     local partial="$1" tree="${2%/}"
     st_mark_tree "$partial/tree"
     mkdir -p "$(dirname "$tree")"
+    if [ -e "$tree" ] || [ -L "$tree" ]; then
+        tree_came_back "$tree"
+        return 1
+    fi
     mv "$partial/tree" "$tree"
+    if [ ! -f "${tree}/${ST_TREE_MARKER}" ] && [ -f "${tree}/tree/${ST_TREE_MARKER}" ]; then
+        # The new tree went inside the folder: take it back out.
+        mv "${tree}/tree" "$partial/tree" || true
+        tree_came_back "$tree"
+        return 1
+    fi
     rm -rf "$partial"
+}
+
+tree_came_back() {
+    echo "❌ ${1} was deleted for this repair, but something made it again before the new tree was moved there." >&2
+    echo "   A process still writes there, for example a composer install of an earlier repair that is still running." >&2
+    echo "   The new tree is not used. Stop that process, delete the folder yourself, then run again: rm -rf '${1}'" >&2
 }
 
 # ---------------------------------------------------------------------------
