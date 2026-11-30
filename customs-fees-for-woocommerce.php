@@ -11,8 +11,8 @@
  * Text Domain:       customs-fees-for-woocommerce
  * Domain Path:       /languages
  * Requires Plugins:  woocommerce
- * Requires at least: 7.0
- * Tested up to:      7.1
+ * Requires at least: 7.1
+ * Tested up to:      7.2
  * Requires PHP:      7.4
  * WC requires at least: 11.2
  * WC tested up to: 11.4

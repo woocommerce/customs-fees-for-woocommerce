@@ -350,6 +350,7 @@ GNU General Public License for more details.
 ### Version 1.3.9
 
 - Tweak - WooCommerce 11.4 Compatibility.
+- Tweak - WordPress 7.2 Compatibility.
 
 ### Version 1.3.8
 
