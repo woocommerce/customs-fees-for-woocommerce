@@ -80,6 +80,8 @@ REPAIR_TEST_DB=0
 
 WP_VERSION=${EXPECTED_WP_VERSION:-latest}
 WC_VERSION=${WC_VERSION:-latest}
+# Set by resolve_wp_tests_tag when WP core comes from a branch nightly build.
+WP_CORE_ZIP_URL=""
 
 # ---------------------------------------------------------------------------
 # mysql / mysqladmin shims — proxy through the DB container so the test env
@@ -200,6 +202,15 @@ download() {
     mv -f "$tmp" "$2"
 }
 
+# True when the URL answers 200 (after redirects). Downloads nothing.
+url_exists() {
+    if command -v curl &>/dev/null; then
+        curl -fsIL -o /dev/null "$1"
+    else
+        wget -q --spider "$1"
+    fi
+}
+
 # ===========================================================================
 # Per-plugin state (no lock)
 # ===========================================================================
@@ -307,8 +318,10 @@ resolve_wc_version() {
 resolve_wp_tests_tag() {
     # x.y: test the newest x.y.z release, so WP core and the test library come
     # from the same release. An x.y with no release yet (a "Tested up to" that
-    # is ahead of the release) has no core zip, so use the nightly build and
-    # the trunk test library. If the release list cannot be read, keep x.y.
+    # is ahead of the release) has no core zip. When x.y has its own branch
+    # (from RC1 on), use that branch's nightly build and test library; before
+    # that, x.y is trunk, so use the nightly build and the trunk test library.
+    # If the release list cannot be read, keep x.y.
     if [[ $WP_VERSION =~ ^[0-9]+\.[0-9]+$ ]]; then
         local versions_json="${WP_CORE_DIR%/}.versions.json" newest listed=0
         if download https://api.wordpress.org/core/stable-check/1.0/ "$versions_json" 2> /dev/null; then
@@ -319,13 +332,34 @@ resolve_wp_tests_tag() {
         if [ -n "${newest:-}" ]; then
             echo "ℹ️  Resolved WordPress ${WP_VERSION} to its newest release: ${newest}"
             WP_VERSION="$newest"
+            # An x.y.0 release is named x.y. Use its tag, not the x.y branch.
+            if [[ $WP_VERSION =~ ^[0-9]+\.[0-9]+$ ]]; then
+                WP_TESTS_TAG="tags/$WP_VERSION"
+                return 0
+            fi
+        elif [ "$listed" = 1 ] \
+            && url_exists "https://develop.svn.wordpress.org/branches/${WP_VERSION}/wp-tests-config-sample.php" \
+            && url_exists "https://wordpress.org/nightly-builds/wordpress-${WP_VERSION}-latest.zip"; then
+            # WP_VERSION stays x.y, so the test library is branches/x.y below.
+            echo "ℹ️  WordPress ${WP_VERSION} has no release yet. Using the nightly build of the ${WP_VERSION} branch and the branches/${WP_VERSION} test library."
+            WP_CORE_ZIP_URL="https://wordpress.org/nightly-builds/wordpress-${WP_VERSION}-latest.zip"
         elif [ "$listed" = 1 ]; then
-            echo "ℹ️  WordPress ${WP_VERSION} has no release yet. Falling back to the nightly build and the trunk test library."
+            echo "ℹ️  WordPress ${WP_VERSION} has no release and no branch yet. Falling back to the nightly build and the trunk test library."
             WP_VERSION="nightly"
         fi
     fi
     if [[ $WP_VERSION =~ ^[0-9]+\.[0-9]+$ ]]; then
         WP_TESTS_TAG="branches/$WP_VERSION"
+    elif [[ $WP_VERSION =~ ^([0-9]+\.[0-9]+)(\.[0-9]+)?-RC[0-9]+$ ]]; then
+        # A release candidate (x.y-RCn, or x.y.z-RCn for a minor release) has
+        # no tag of its own. It is built from the x.y branch, which exists
+        # from RC1 on.
+        WP_TESTS_TAG="branches/${BASH_REMATCH[1]}"
+        echo "ℹ️  WordPress ${WP_VERSION} is a release candidate. Using the branches/${BASH_REMATCH[1]} test library."
+    elif [[ $WP_VERSION =~ ^[0-9]+\.[0-9]+-beta[0-9]+$ ]]; then
+        # A beta comes before the x.y branch, so x.y is still trunk.
+        WP_TESTS_TAG="trunk"
+        echo "ℹ️  WordPress ${WP_VERSION} is a beta. Using the trunk test library."
     elif [[ $WP_VERSION =~ [0-9]+\.[0-9]+\.[0-9]+ ]]; then
         if [[ $WP_VERSION =~ [0-9]+\.[0-9]+\.[0] ]]; then
             WP_TESTS_TAG="tags/${WP_VERSION%??}"
@@ -356,10 +390,10 @@ new_partial_dir() {
     local partial="${1%/}.partial"
     # Left over from an interrupted install. It is marked, so st_rm_tree
     # deletes it; anything else at this path is refused. Callers run this
-    # function in $(...), where set -e is off, so return on a refusal.
+    # function in $(...), where set -e is off, so return on any failure.
     st_rm_tree "$partial" || return 1
-    mkdir -p "$partial"
-    st_mark_tree "$partial"
+    mkdir -p "$partial" || return 1
+    st_mark_tree "$partial" || return 1
     printf '%s\n' "$partial"
 }
 
@@ -419,7 +453,9 @@ install_wp_core() {
     # Temporary files next to the tree, not at a fixed $TMPDIR path: two runs
     # installing different WP versions at the same time must not share them.
     local zip="${WP_CORE_DIR%/}.download.zip" partial
-    if [[ $WP_VERSION == 'nightly' || $WP_VERSION == 'trunk' ]]; then
+    if [ -n "$WP_CORE_ZIP_URL" ]; then
+        download "$WP_CORE_ZIP_URL" "$zip"
+    elif [[ $WP_VERSION == 'nightly' || $WP_VERSION == 'trunk' ]]; then
         download https://wordpress.org/nightly-builds/wordpress-latest.zip "$zip"
     elif [[ "$WP_VERSION" == 'latest' ]]; then
         download https://wordpress.org/latest.zip "$zip"

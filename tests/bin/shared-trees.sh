@@ -293,7 +293,8 @@ st_rm_tree() {
         return 1
     fi
     if [ ! -e "$dir" ] || [ -L "$dir" ] || [ -z "$(ls -A "$dir" 2> /dev/null)" ] || [ -f "${dir}/${ST_TREE_MARKER}" ]; then
-        rm -rf "$dir"
+        # Callers in $(...) run with set -e off: report a partial delete.
+        rm -rf "$dir" || return 1
         return 0
     fi
     echo "❌ Refusing to delete ${dir}: it has no ${ST_TREE_MARKER} file, so this harness did not make it." >&2
