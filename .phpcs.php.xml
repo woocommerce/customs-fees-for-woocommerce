@@ -1,0 +1,49 @@
+<?xml version="1.0"?>
+<ruleset name="Customs Fees for WooCommerce — PHP">
+	<description>Customs Fees for WooCommerce generic PHP coding standards. Identical across the 19-plugin family.</description>
+
+	<rule ref="./.phpcs.common.xml"/>
+
+	<!-- Rules -->
+	<rule ref="WooCommerce-Core"/>
+	<rule ref="WordPress-Core"/>
+	<rule ref="WordPress-Extra"/>
+	<rule ref="WordPress-Docs"/>
+
+	<rule ref="PHPCompatibility">
+		<exclude-pattern>tests/</exclude-pattern>
+	</rule>
+
+	<!--
+		Test files use PascalCase_Underscored naming by convention (e.g. My_Class_Test.php).
+		Suppress file-naming sniffs for the tests/ directory only.
+	-->
+	<rule ref="WordPress.Files.FileName">
+		<exclude-pattern>tests/</exclude-pattern>
+	</rule>
+
+	<!--
+		Tests sometimes need to override WP globals (and restore them after the test).
+		Exclude the override sniff for tests/ only.
+	-->
+	<rule ref="WordPress.WP.GlobalVariablesOverride">
+		<exclude-pattern>tests/</exclude-pattern>
+	</rule>
+
+	<!--
+		Test methods use @testdox as their description. Generic.Commenting requires a
+		prose short description before any tags, which conflicts with @testdox-only
+		docblocks. Suppress for tests/ only.
+	-->
+	<rule ref="Generic.Commenting">
+		<exclude-pattern>tests/</exclude-pattern>
+	</rule>
+
+	<!--
+		Tests invoke core filters and actions as test setup; requiring a docblock
+		for every apply_filters / do_action call in test code adds noise without value.
+	-->
+	<rule ref="WooCommerce.Commenting.CommentHooks">
+		<exclude-pattern>tests/</exclude-pattern>
+	</rule>
+</ruleset>
