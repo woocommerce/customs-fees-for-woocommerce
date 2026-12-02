@@ -13,7 +13,7 @@ Playwright suite for Customs Fees for WooCommerce, packaged as a QIT custom E2E 
 
 ```bash
 pnpm install && composer install
-pnpm exec wp-env start              # WordPress latest + WooCommerce latest stable
+pnpm run env:start                  # WordPress latest + WooCommerce latest stable
 pnpm run test:e2e:install           # once: npm ci + Chromium
 pnpm run test:e2e:local             # headless
 pnpm run test:e2e:local:show        # headed
