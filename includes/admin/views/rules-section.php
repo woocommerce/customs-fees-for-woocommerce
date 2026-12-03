@@ -402,13 +402,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 		
 		<select id="cfwc-preset-select" class="wc-enhanced-select cfwc-select2-field">
 			<option value=""><?php esc_html_e( '-- Select a preset --', 'customs-fees-for-woocommerce' ); ?></option>
-			<?php if ( ! empty( $templates ) ) : ?>
-				<?php foreach ( $templates as $template_id => $template ) : ?>
-					<option value="<?php echo esc_attr( $template_id ); ?>" data-description="<?php echo esc_attr( $template['description'] ); ?>">
-						<?php echo esc_html( $template['name'] ); ?>
-					</option>
-				<?php endforeach; ?>
-			<?php endif; ?>
+			<?php foreach ( $templates as $template_id => $template ) : ?>
+				<option value="<?php echo esc_attr( $template_id ); ?>" data-description="<?php echo esc_attr( $template['description'] ); ?>">
+					<?php echo esc_html( $template['name'] ); ?>
+				</option>
+			<?php endforeach; ?>
 		</select>
 		
 		<button type="button" class="button button-primary cfwc-add-preset">

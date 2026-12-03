@@ -136,7 +136,7 @@ class Templates_Filter_Test extends \WC_Unit_Test_Case {
 	 */
 	public function unknown_template_id_data(): array {
 		return array(
-			'random id'              => array( 'nope_xyz' ),
+			'random id'               => array( 'nope_xyz' ),
 			'removed built-in preset' => array( 'canada_gst' ),
 		);
 	}
