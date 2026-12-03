@@ -205,7 +205,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 					</h3>
 					<ol>
 						<li><?php esc_html_e( 'Add Country of Origin to products (Products → Edit → Inventory tab).', 'customs-fees-for-woocommerce' ); ?></li>
-						<li><?php esc_html_e( 'Configure rules below or use Quick Start presets.', 'customs-fees-for-woocommerce' ); ?></li>
+						<li><?php esc_html_e( 'Configure rules below with the "Add New Rule" button.', 'customs-fees-for-woocommerce' ); ?></li>
 						<li><?php esc_html_e( 'Rules apply automatically at checkout based on shipping destination.', 'customs-fees-for-woocommerce' ); ?></li>
 						<li><?php esc_html_e( 'Customers see fee breakdown on cart and checkout pages.', 'customs-fees-for-woocommerce' ); ?></li>
 					</ol>
@@ -394,7 +394,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	// We'll handle stacking risk together with mixed rules below for a more comprehensive notice.
 	?>
 	
-	<!-- Quick Preset Loader -->
+	<?php if ( ! empty( $templates ) ) : ?>
+	<!-- Quick Preset Loader: only for templates added through the cfwc_preset_templates filter. -->
 	<div class="cfwc-preset-loader">
 		<h3><?php esc_html_e( 'Quick Start with Presets', 'customs-fees-for-woocommerce' ); ?></h3>
 		<p><?php esc_html_e( 'Load presets to quickly configure common import scenarios:', 'customs-fees-for-woocommerce' ); ?></p>
@@ -428,9 +429,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 			<em></em>
 		</div>
 	</div>
-	
+
 	<div class="cfwc-rules-divider"></div>
-	
+	<?php endif; ?>
+
 	<!-- Mixed Rules Warning -->
 	<?php
 	// Check for potential conflicts between general and specific rules with "add" mode.
@@ -729,7 +731,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 					<?php endforeach; ?>
 				<?php else : ?>
 					<tr class="no-rules">
-						<td colspan="9"><?php esc_html_e( 'No rules configured. Use the preset loader above or add rules manually.', 'customs-fees-for-woocommerce' ); ?></td>
+						<td colspan="9"><?php esc_html_e( 'No rules configured. Click "Add New Rule" to create your first rule.', 'customs-fees-for-woocommerce' ); ?></td>
 					</tr>
 				<?php endif; ?>
 			</tbody>

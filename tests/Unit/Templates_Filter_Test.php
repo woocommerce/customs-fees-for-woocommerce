@@ -84,6 +84,19 @@ class Templates_Filter_Test extends \WC_Unit_Test_Case {
 	}
 
 	/**
+	 * Render the settings rules view and return its HTML.
+	 *
+	 * @param array $templates Templates passed to the view.
+	 * @return string
+	 */
+	private function render_rules_view( array $templates ): string {
+		$rules = array();
+		ob_start();
+		include dirname( __DIR__, 2 ) . '/includes/admin/views/rules-section.php';
+		return (string) ob_get_clean();
+	}
+
+	/**
 	 * @testdox get_templates() returns no templates on a plain install.
 	 */
 	public function test_get_templates_is_empty_without_filter(): void {
@@ -148,5 +161,27 @@ class Templates_Filter_Test extends \WC_Unit_Test_Case {
 		$this->assertFalse( $this->sut->apply_template( $template_id, true ) );
 		$this->assertFalse( $this->sut->apply_template( $template_id, false ) );
 		$this->assertSame( $existing, get_option( 'cfwc_rules' ) );
+	}
+
+	/**
+	 * @testdox The settings screen has no preset loader and no preset wording without templates.
+	 */
+	public function test_rules_view_omits_preset_loader_without_templates(): void {
+		$html = $this->render_rules_view( array() );
+
+		$this->assertStringNotContainsString( 'cfwc-preset-loader', $html );
+		$this->assertStringNotContainsString( 'cfwc-preset-select', $html );
+		$this->assertStringNotContainsString( 'preset', strtolower( wp_strip_all_tags( $html ) ) );
+		$this->assertStringContainsString( 'Add New Rule', $html );
+	}
+
+	/**
+	 * @testdox The settings screen shows the preset loader with a filter-provided template.
+	 */
+	public function test_rules_view_shows_preset_loader_with_a_template(): void {
+		$html = $this->render_rules_view( array( 'acme_mx' => $this->third_party_template() ) );
+
+		$this->assertStringContainsString( 'cfwc-preset-loader', $html );
+		$this->assertStringContainsString( 'value="acme_mx"', $html );
 	}
 }

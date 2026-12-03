@@ -562,7 +562,8 @@ class CFWC_Admin {
 				'countries'       => WC()->countries->get_countries(),
 				'categories'      => $product_categories,
 				'currency_symbol' => get_woocommerce_currency_symbol(),
-				'templates'       => $templates,
+				// An object, so an empty list reaches the script as {} like a filled one, not [].
+				'templates'       => (object) $templates,
 				'strings'         => array(
 					'select_country'             => __( 'Select a country', 'customs-fees-for-woocommerce' ),
 					'select_preset_first'        => __( 'Please select a preset first.', 'customs-fees-for-woocommerce' ),
@@ -599,7 +600,7 @@ class CFWC_Admin {
 					'rule_saved'                 => __( 'Rule saved. Remember to click "Save changes" to persist.', 'customs-fees-for-woocommerce' ),
 					'rule_deleted'               => __( 'Rule deleted successfully. Remember to click "Save changes" to persist.', 'customs-fees-for-woocommerce' ),
 					'delete_confirm'             => __( 'Click the delete button again to confirm deletion.', 'customs-fees-for-woocommerce' ),
-					'no_rules'                   => __( 'No rules configured. Use the preset loader above or add rules manually.', 'customs-fees-for-woocommerce' ),
+					'no_rules'                   => __( 'No rules configured. Click "Add New Rule" to create your first rule.', 'customs-fees-for-woocommerce' ),
 					'not_set'                    => __( 'Not set', 'customs-fees-for-woocommerce' ),
 					'valuation_method'           => __( 'Valuation method', 'customs-fees-for-woocommerce' ),
 					'depends_on'                 => __( 'Depends on', 'customs-fees-for-woocommerce' ),
