@@ -1,0 +1,152 @@
+<?php
+/**
+ * Unit tests for the preset template list after the built-in presets were removed.
+ *
+ * Covers CUSFEES-40: the plugin ships no built-in presets. Templates come only
+ * from the cfwc_preset_templates filter, and the settings screen shows the
+ * preset loader only when that filter supplies at least one template.
+ *
+ * @package Customs_Fees_For_WooCommerce
+ */
+
+declare( strict_types=1 );
+
+namespace WooCommerce\CustomsFees\Tests\Unit;
+
+/**
+ * @covers \CFWC_Templates::get_templates
+ * @covers \CFWC_Templates::apply_template
+ */
+class Templates_Filter_Test extends \WC_Unit_Test_Case {
+
+	/**
+	 * The System Under Test.
+	 *
+	 * @var \CFWC_Templates
+	 */
+	private $sut;
+
+	/**
+	 * Set up test fixtures.
+	 */
+	public function setUp(): void {
+		parent::setUp();
+		$this->sut = new \CFWC_Templates();
+		delete_option( 'cfwc_rules' );
+	}
+
+	/**
+	 * Tear down test fixtures.
+	 */
+	public function tearDown(): void {
+		remove_all_filters( 'cfwc_preset_templates' );
+		delete_option( 'cfwc_rules' );
+		parent::tearDown();
+	}
+
+	/**
+	 * A template as a third party would add it through the filter.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function third_party_template(): array {
+		return array(
+			'name'        => 'Acme Mexico Duty',
+			'description' => 'Third-party template.',
+			'rules'       => array(
+				array(
+					'rule_id'        => 'acme_mx_duty',
+					'country'        => 'MX',
+					'origin_country' => '',
+					'type'           => 'percentage',
+					'rate'           => 10,
+					'amount'         => 0,
+					'label'          => 'Acme MX Duty',
+					'taxable'        => false,
+					'tax_class'      => '',
+				),
+			),
+		);
+	}
+
+	/**
+	 * Add the third-party template through the cfwc_preset_templates filter.
+	 */
+	private function add_third_party_template(): void {
+		$template = $this->third_party_template();
+		add_filter(
+			'cfwc_preset_templates',
+			function ( $templates ) use ( $template ) {
+				$templates['acme_mx'] = $template;
+				return $templates;
+			}
+		);
+	}
+
+	/**
+	 * @testdox get_templates() returns no templates on a plain install.
+	 */
+	public function test_get_templates_is_empty_without_filter(): void {
+		$this->assertSame( array(), $this->sut->get_templates() );
+	}
+
+	/**
+	 * @testdox get_templates() returns a filter-provided template unchanged.
+	 */
+	public function test_get_templates_returns_filter_template_unchanged(): void {
+		$this->add_third_party_template();
+
+		$this->assertSame(
+			array( 'acme_mx' => $this->third_party_template() ),
+			$this->sut->get_templates()
+		);
+	}
+
+	/**
+	 * @testdox get_templates() returns an empty array when the filter returns a non-array.
+	 */
+	public function test_get_templates_ignores_non_array_filter_result(): void {
+		add_filter(
+			'cfwc_preset_templates',
+			function () {
+				return 'not an array';
+			}
+		);
+
+		$this->assertSame( array(), $this->sut->get_templates() );
+	}
+
+	/**
+	 * Template ids that do not exist once the built-in presets are gone.
+	 *
+	 * @return array<string,array{0:string}>
+	 */
+	public function unknown_template_id_data(): array {
+		return array(
+			'random id'              => array( 'nope_xyz' ),
+			'removed built-in preset' => array( 'canada_gst' ),
+		);
+	}
+
+	/**
+	 * @testdox apply_template() returns false and keeps the saved rules for an unknown id.
+	 *
+	 * @dataProvider unknown_template_id_data
+	 *
+	 * @param string $template_id Template id that is not provided.
+	 */
+	public function test_apply_template_rejects_unknown_id( string $template_id ): void {
+		$this->add_third_party_template();
+		$existing = array(
+			array(
+				'rule_id' => 'manual_rule',
+				'label'   => 'Manual rule',
+			),
+		);
+		update_option( 'cfwc_rules', $existing );
+
+		$this->assertFalse( $this->sut->apply_template( $template_id, true ) );
+		$this->assertFalse( $this->sut->apply_template( $template_id, false ) );
+		$this->assertSame( $existing, get_option( 'cfwc_rules' ) );
+	}
+}
