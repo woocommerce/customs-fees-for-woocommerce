@@ -85,23 +85,31 @@ pnpm makepot
 # Run PHPStan
 vendor/bin/phpstan analyse
 
-# Lint PHP (PHPCS)
-# Not yet configured -- no .phpcs.xml in repo
+# Lint PHP (PHPCS). .phpcs.xml runs the three rulesets below together.
+composer run check-all        # all three rulesets
+composer run check-php        # generic PHP rules (.phpcs.php.xml)
+composer run check-security   # escaping, sanitization, nonces (.phpcs.security.xml)
+composer run check-l18n       # text domain and global prefixes (.phpcs.l18n.xml)
+composer run check-php:fix    # auto-fix check-php issues
+composer run check-all:fix    # auto-fix across all three
 
 # Run PHP unit tests (PHPUnit, config in phpunit.xml.dist, suites in tests/Unit/)
 composer test
 
 # Start wp-env
-npx wp-env start
+pnpm run env:start
 
 # Stop wp-env
-npx wp-env stop
+pnpm run env:stop
 
-# Clean wp-env (removes containers + data)
+# Destroy wp-env (removes containers + data)
+pnpm run env:destroy
+
+# Reset the wp-env databases
 npx wp-env clean all
 
 # Run WP-CLI inside wp-env
-npx wp-env run cli wp plugin list
+pnpm run env:cli -- wp plugin list
 
 # View wp-env logs
 npx wp-env logs
@@ -130,7 +138,7 @@ npx wp-env logs
 
 A Playwright suite lives in `tests/e2e/`, packaged as a QIT custom E2E test package. See `tests/e2e/README.md`.
 
-- Local (wp-env): `pnpm exec wp-env start`, `pnpm run test:e2e:install` once, then `pnpm run test:e2e:local`.
+- Local (wp-env): `pnpm run env:start`, `pnpm run test:e2e:install` once, then `pnpm run test:e2e:local`.
 - Through QIT: `pnpm run test:e2e` (needs `qit connect`).
 - CI: weekly Cron QIT, and Manual Test Runner → `Custom Plugin E2E (tests/e2e)`. Not run per PR.
 - `tests/e2e/` is an isolated **npm** package written in **TypeScript**: a deliberate exception to the PHP/plain-JS stack, since it is never bundled or shipped (`tests` is in `archive.exclude`). Don't run `npm install` at the repo root.
