@@ -63,13 +63,34 @@ class CFWC_Templates {
 		/**
 		 * Filter available templates.
 		 *
+		 * The plugin no longer ships built-in templates, so the default is an
+		 * empty array. Each entry, keyed by template id, needs a non-empty
+		 * `name` string and a `rules` array; `description` is optional.
+		 *
 		 * @since 1.0.0
 		 * @param array $templates Available templates. Empty by default.
 		 */
 		$templates = apply_filters( 'cfwc_preset_templates', array() );
 
 		// A callback can return anything; the view and the admin script expect an array.
-		$this->templates = is_array( $templates ) ? $templates : array();
+		if ( ! is_array( $templates ) ) {
+			$templates = array();
+		}
+
+		// Drop entries the settings view cannot render, so one broken template
+		// does not break the whole settings screen.
+		$this->templates = array();
+		foreach ( $templates as $template_id => $template ) {
+			if ( ! is_array( $template )
+				|| ! isset( $template['name'] ) || ! is_string( $template['name'] ) || '' === $template['name']
+				|| ! isset( $template['rules'] ) || ! is_array( $template['rules'] ) ) {
+				continue;
+			}
+			if ( ! isset( $template['description'] ) || ! is_string( $template['description'] ) ) {
+				$template['description'] = '';
+			}
+			$this->templates[ $template_id ] = $template;
+		}
 	}
 
 	/**

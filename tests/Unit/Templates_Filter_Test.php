@@ -172,7 +172,10 @@ class Templates_Filter_Test extends \WC_Unit_Test_Case {
 		$this->assertStringNotContainsString( 'cfwc-preset-loader', $html );
 		$this->assertStringNotContainsString( 'cfwc-preset-select', $html );
 		$this->assertStringNotContainsString( 'preset', strtolower( wp_strip_all_tags( $html ) ) );
-		$this->assertStringContainsString( 'Add New Rule', $html );
+		$this->assertStringContainsString(
+			'No rules configured. Click &quot;Add New Rule&quot; to create your first rule.',
+			$html
+		);
 	}
 
 	/**
@@ -183,5 +186,69 @@ class Templates_Filter_Test extends \WC_Unit_Test_Case {
 
 		$this->assertStringContainsString( 'cfwc-preset-loader', $html );
 		$this->assertStringContainsString( 'value="acme_mx"', $html );
+	}
+
+	/**
+	 * Add a well-formed template next to malformed ones through the filter.
+	 */
+	private function add_mixed_templates(): void {
+		$template = $this->third_party_template();
+		add_filter(
+			'cfwc_preset_templates',
+			function ( $templates ) use ( $template ) {
+				$templates['not_an_array']   = 'Broken template';
+				$templates['no_rules']       = array( 'name' => 'No rules' );
+				$templates['rules_string']   = array(
+					'name'  => 'Rules not an array',
+					'rules' => 'none',
+				);
+				$templates['no_name']        = array( 'rules' => array() );
+				$templates['empty_name']     = array(
+					'name'  => '',
+					'rules' => array(),
+				);
+				$templates['acme_mx']        = $template;
+				$templates['no_description'] = array(
+					'name'  => 'No description',
+					'rules' => $template['rules'],
+				);
+				return $templates;
+			}
+		);
+	}
+
+	/**
+	 * @testdox get_templates() drops malformed filter entries and keeps well-formed ones.
+	 */
+	public function test_get_templates_drops_malformed_entries(): void {
+		$this->add_mixed_templates();
+		$template = $this->third_party_template();
+
+		$this->assertSame(
+			array(
+				'acme_mx'        => $template,
+				'no_description' => array(
+					'name'        => 'No description',
+					'rules'       => $template['rules'],
+					'description' => '',
+				),
+			),
+			$this->sut->get_templates()
+		);
+	}
+
+	/**
+	 * @testdox The settings screen renders only the well-formed templates from a mixed filter result.
+	 */
+	public function test_rules_view_renders_mixed_filter_result(): void {
+		$this->add_mixed_templates();
+
+		$html = $this->render_rules_view( $this->sut->get_templates() );
+
+		$this->assertStringContainsString( 'value="acme_mx"', $html );
+		$this->assertStringContainsString( 'value="no_description"', $html );
+		$this->assertStringNotContainsString( 'value="not_an_array"', $html );
+		$this->assertStringNotContainsString( 'value="no_rules"', $html );
+		$this->assertStringNotContainsString( 'value="no_name"', $html );
 	}
 }
