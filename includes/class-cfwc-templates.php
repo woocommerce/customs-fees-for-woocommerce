@@ -65,8 +65,8 @@ class CFWC_Templates {
 		 *
 		 * The plugin no longer ships built-in templates, so the default is an
 		 * empty array. Each entry, keyed by template id, needs a non-empty
-		 * `name` string and a `rules` array with at least one rule that is an
-		 * array; `description` is optional.
+		 * `name` string and a `rules` array with at least one rule that is a
+		 * non-empty array; `description` is optional.
 		 *
 		 * @since 1.0.0
 		 * @param array $templates Available templates. Empty by default.
@@ -87,9 +87,17 @@ class CFWC_Templates {
 				|| ! isset( $template['rules'] ) || ! is_array( $template['rules'] ) ) {
 				continue;
 			}
-			// Keep only rule rows apply_template() can read. A template with no rule
-			// left would make "Replace All Rules" delete every saved rule.
-			$template['rules'] = array_values( array_filter( $template['rules'], 'is_array' ) );
+			// Keep only non-empty array rows, the same test save_rules() uses. A
+			// template with no rule left would make "Replace All Rules" delete
+			// every saved rule.
+			$template['rules'] = array_values(
+				array_filter(
+					$template['rules'],
+					function ( $rule ) {
+						return is_array( $rule ) && ! empty( $rule );
+					}
+				)
+			);
 			if ( empty( $template['rules'] ) ) {
 				continue;
 			}

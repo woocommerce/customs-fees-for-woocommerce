@@ -257,21 +257,22 @@ class Templates_Filter_Test extends \WC_Unit_Test_Case {
 	 *
 	 * @return array<string,array{0:array}>
 	 */
-	public function rules_without_array_rows_data(): array {
+	public function rules_without_usable_rows_data(): array {
 		return array(
-			'empty rules'   => array( array() ),
-			'no array rows' => array( array( 'junk', 5 ) ),
+			'empty rules'     => array( array() ),
+			'no array rows'   => array( array( 'junk', 5 ) ),
+			'empty array row' => array( array( array() ) ),
 		);
 	}
 
 	/**
-	 * @testdox get_templates() drops a template with no rule that is an array.
+	 * @testdox get_templates() drops a template with no rule that is a non-empty array.
 	 *
-	 * @dataProvider rules_without_array_rows_data
+	 * @dataProvider rules_without_usable_rows_data
 	 *
 	 * @param array $rules Rules of the filter template.
 	 */
-	public function test_get_templates_drops_template_without_array_rules( array $rules ): void {
+	public function test_get_templates_drops_template_without_usable_rules( array $rules ): void {
 		add_filter(
 			'cfwc_preset_templates',
 			function ( $templates ) use ( $rules ) {
@@ -287,14 +288,14 @@ class Templates_Filter_Test extends \WC_Unit_Test_Case {
 	}
 
 	/**
-	 * @testdox get_templates() keeps only the rule rows that are arrays.
+	 * @testdox get_templates() keeps only the rule rows that are non-empty arrays.
 	 */
-	public function test_get_templates_keeps_only_array_rule_rows(): void {
+	public function test_get_templates_keeps_only_usable_rule_rows(): void {
 		$template = $this->third_party_template();
 		add_filter(
 			'cfwc_preset_templates',
 			function ( $templates ) use ( $template ) {
-				$template['rules']    = array( 'junk', $template['rules'][0], 5 );
+				$template['rules']    = array( 'junk', array(), $template['rules'][0], 5 );
 				$templates['acme_mx'] = $template;
 				return $templates;
 			}
