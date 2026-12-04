@@ -357,6 +357,7 @@ class CFWC_Templates {
 			wp_die( -1 );
 		}
 
-		wp_send_json_success( $this->templates );
+		// An object, so an empty list is {} here too, like cfwc_admin.templates.
+		wp_send_json_success( (object) $this->get_templates() );
 	}
 }
