@@ -31,6 +31,7 @@ class Preset_Append_Test extends \WC_Unit_Test_Case {
 	 */
 	public function setUp(): void {
 		parent::setUp();
+		add_filter( 'cfwc_preset_templates', array( $this, 'add_canada_gst_template' ) );
 		$this->sut = new \CFWC_Templates();
 		delete_option( 'cfwc_rules' );
 	}
@@ -39,8 +40,55 @@ class Preset_Append_Test extends \WC_Unit_Test_Case {
 	 * Tear down test fixtures.
 	 */
 	public function tearDown(): void {
+		remove_filter( 'cfwc_preset_templates', array( $this, 'add_canada_gst_template' ) );
 		delete_option( 'cfwc_rules' );
 		parent::tearDown();
+	}
+
+	/**
+	 * Add the compound "Canada GST & Duty" template through the filter.
+	 *
+	 * The plugin no longer ships built-in presets, so the fixture is the
+	 * canada_gst template as 1.3.7 shipped it: a GST rule whose base includes
+	 * the duty rule, listed before that duty rule.
+	 *
+	 * @param array $templates Templates from earlier callbacks.
+	 * @return array
+	 */
+	public function add_canada_gst_template( $templates ): array {
+		$templates['canada_gst'] = array(
+			'name'        => 'Canada GST & Duty',
+			'description' => 'Canadian GST and import duties',
+			'rules'       => array(
+				array(
+					'rule_id'          => 'canada_gst_gst',
+					'country'          => 'CA',
+					'origin_country'   => '',
+					'type'             => 'percentage',
+					'rate'             => 5,
+					'amount'           => 0,
+					'label'            => 'Canada GST (Import)',
+					'taxable'          => false,
+					'tax_class'        => '',
+					'valuation_method' => 'cif',
+					'base_includes'    => array( 'canada_gst_duty' ),
+				),
+				array(
+					'rule_id'          => 'canada_gst_duty',
+					'country'          => 'CA',
+					'origin_country'   => '',
+					'type'             => 'percentage',
+					'rate'             => 8,
+					'amount'           => 0,
+					'label'            => 'Canada Duty (Import)',
+					'taxable'          => false,
+					'tax_class'        => '',
+					'valuation_method' => 'fob',
+					'base_includes'    => array(),
+				),
+			),
+		);
+		return $templates;
 	}
 
 	/**
