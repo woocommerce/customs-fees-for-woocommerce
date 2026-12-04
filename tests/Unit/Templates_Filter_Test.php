@@ -251,4 +251,83 @@ class Templates_Filter_Test extends \WC_Unit_Test_Case {
 		$this->assertStringNotContainsString( 'value="no_rules"', $html );
 		$this->assertStringNotContainsString( 'value="no_name"', $html );
 	}
+
+	/**
+	 * Rule lists that leave no usable rule.
+	 *
+	 * @return array<string,array{0:array}>
+	 */
+	public function rules_without_array_rows_data(): array {
+		return array(
+			'empty rules'   => array( array() ),
+			'no array rows' => array( array( 'junk', 5 ) ),
+		);
+	}
+
+	/**
+	 * @testdox get_templates() drops a template with no rule that is an array.
+	 *
+	 * @dataProvider rules_without_array_rows_data
+	 *
+	 * @param array $rules Rules of the filter template.
+	 */
+	public function test_get_templates_drops_template_without_array_rules( array $rules ): void {
+		add_filter(
+			'cfwc_preset_templates',
+			function ( $templates ) use ( $rules ) {
+				$templates['no_usable_rules'] = array(
+					'name'  => 'No usable rules',
+					'rules' => $rules,
+				);
+				return $templates;
+			}
+		);
+
+		$this->assertSame( array(), $this->sut->get_templates() );
+	}
+
+	/**
+	 * @testdox get_templates() keeps only the rule rows that are arrays.
+	 */
+	public function test_get_templates_keeps_only_array_rule_rows(): void {
+		$template = $this->third_party_template();
+		add_filter(
+			'cfwc_preset_templates',
+			function ( $templates ) use ( $template ) {
+				$template['rules']    = array( 'junk', $template['rules'][0], 5 );
+				$templates['acme_mx'] = $template;
+				return $templates;
+			}
+		);
+
+		$templates = $this->sut->get_templates();
+
+		$this->assertSame( $template['rules'], $templates['acme_mx']['rules'] );
+	}
+
+	/**
+	 * @testdox apply_template() keeps the saved rules for a template with an empty rules array.
+	 */
+	public function test_apply_template_keeps_saved_rules_for_empty_template(): void {
+		add_filter(
+			'cfwc_preset_templates',
+			function ( $templates ) {
+				$templates['empty_rules'] = array(
+					'name'  => 'Empty rules',
+					'rules' => array(),
+				);
+				return $templates;
+			}
+		);
+		$existing = array(
+			array(
+				'rule_id' => 'manual_rule',
+				'label'   => 'Manual rule',
+			),
+		);
+		update_option( 'cfwc_rules', $existing );
+
+		$this->assertFalse( $this->sut->apply_template( 'empty_rules', false ) );
+		$this->assertSame( $existing, get_option( 'cfwc_rules' ) );
+	}
 }
