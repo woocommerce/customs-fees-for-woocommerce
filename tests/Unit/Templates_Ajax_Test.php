@@ -47,6 +47,8 @@ class Templates_Ajax_Test extends \WP_Ajax_UnitTestCase {
 	 */
 	public function tearDown(): void {
 		remove_all_filters( 'cfwc_preset_templates' );
+		$this->reset_registered_handler();
+		unset( $_REQUEST['nonce'] );
 		parent::tearDown();
 	}
 
@@ -96,14 +98,14 @@ class Templates_Ajax_Test extends \WP_Ajax_UnitTestCase {
 
 		$response = json_decode( $this->get_templates_response(), true );
 
-		$this->assertTrue( $response['success'] );
-		$this->assertSame( array( 'acme_mx' => $template ), $response['data'] );
+		$this->assertTrue( $response['success'], 'The action did not succeed.' );
+		$this->assertSame( array( 'acme_mx' => $template ), $response['data'], 'The action did not return the filter template.' );
 	}
 
 	/**
 	 * @testdox The cfwc_get_templates action returns an empty object without templates.
 	 */
 	public function test_get_templates_action_returns_empty_object_without_templates(): void {
-		$this->assertSame( '{"success":true,"data":{}}', $this->get_templates_response() );
+		$this->assertSame( '{"success":true,"data":{}}', $this->get_templates_response(), 'An empty list is not sent as an empty object.' );
 	}
 }

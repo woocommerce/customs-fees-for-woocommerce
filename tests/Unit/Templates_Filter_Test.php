@@ -284,7 +284,7 @@ class Templates_Filter_Test extends \WC_Unit_Test_Case {
 			}
 		);
 
-		$this->assertSame( array(), $this->sut->get_templates() );
+		$this->assertSame( array(), $this->sut->get_templates(), 'A template with no usable rule was kept.' );
 	}
 
 	/**
@@ -303,7 +303,7 @@ class Templates_Filter_Test extends \WC_Unit_Test_Case {
 
 		$templates = $this->sut->get_templates();
 
-		$this->assertSame( $template['rules'], $templates['acme_mx']['rules'] );
+		$this->assertSame( $template['rules'], $templates['acme_mx']['rules'], 'Only the usable rule rows should be kept.' );
 	}
 
 	/**
@@ -328,7 +328,7 @@ class Templates_Filter_Test extends \WC_Unit_Test_Case {
 		);
 		update_option( 'cfwc_rules', $existing );
 
-		$this->assertFalse( $this->sut->apply_template( 'empty_rules', false ) );
-		$this->assertSame( $existing, get_option( 'cfwc_rules' ) );
+		$this->assertFalse( $this->sut->apply_template( 'empty_rules', false ), 'An empty template was applied.' );
+		$this->assertSame( $existing, get_option( 'cfwc_rules' ), 'The saved rules changed.' );
 	}
 }
