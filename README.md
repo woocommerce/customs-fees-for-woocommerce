@@ -20,7 +20,7 @@ With the U.S. ending its de minimis exemption on **August 29, 2025**, all intern
 
 - **Automated Fee Calculation**: Calculate customs fees based on percentage or flat rates.
 - **Origin-Based Rules**: Set different fees based on product origin countries.
-- **Smart Presets**: Quick setup with 25+ built-in presets for major countries.
+- **Rule Templates from Extensions**: Other plugins can add rule templates through the `cfwc_preset_templates` filter. No rates are built in, because import rates change often.
 - **Product-Level Settings**: Define origin country and HS codes for individual products.
 - **Variable Product Support**: Full support for variable products with inheritance from parent.
 - **CSV Import/Export**: Bulk manage rules and product data.
@@ -347,10 +347,11 @@ GNU General Public License for more details.
 
 ## Changelog
 
-### Version 1.3.9
+### Version 1.4.0
 
 - Tweak - WooCommerce 11.4 Compatibility.
 - Tweak - WordPress 7.2 Compatibility.
+- Tweak - Remove the built-in rate presets (tariff, VAT and GST). Import rates change often, so a built-in preset can go out of date and charge the wrong fee. Existing rules are not changed.
 
 ### Version 1.3.8
 

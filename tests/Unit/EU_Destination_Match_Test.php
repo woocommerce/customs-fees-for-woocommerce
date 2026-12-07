@@ -144,30 +144,6 @@ class EU_Destination_Match_Test extends \WC_Unit_Test_Case {
 	}
 
 	/**
-	 * @testdox The "EU VAT & Duty" preset targets the EU destination pseudo-code.
-	 *
-	 * Guards the config the admin dropdown must be able to represent: if the
-	 * preset ever stored a real ISO code (or "Any") here, the dropdown-fix
-	 * rationale would no longer hold.
-	 */
-	public function test_eu_vat_preset_targets_eu_destination(): void {
-		$templates = new \CFWC_Templates();
-		$preset    = $templates->get_template( 'eu_vat' );
-
-		$this->assertNotNull( $preset, 'The eu_vat preset should exist.' );
-		$this->assertNotEmpty( $preset['rules'], 'The eu_vat preset should define rules.' );
-
-		foreach ( $preset['rules'] as $rule ) {
-			$destination = $rule['to_country'] ?? $rule['country'] ?? '';
-			$this->assertSame(
-				'EU',
-				$destination,
-				'Every eu_vat preset rule should target the EU destination pseudo-code.'
-			);
-		}
-	}
-
-	/**
 	 * @testdox Saving the settings keeps the destination of a legacy `country`-only rule.
 	 *
 	 * A rule applied from a preset carries its destination in the legacy

@@ -31,7 +31,7 @@ With the U.S. ending its de minimis exemption on August 29, 2025, and increasing
 * **Percentage-Based Calculations** - Apply customs fees as percentage of product value.
 * **Product Origin Management** - Set country of origin and HS codes per product.
 * **Variable Product Support** - Full support for variable products with parent-level defaults and variation-level overrides.
-* **Preset Templates** - 30+ pre-configured rules for major trade routes.
+* **Rule Templates from Extensions** - Other plugins can add rule templates through the `cfwc_preset_templates` filter. No rates are built in, because import rates change often.
 * **Flexible Stacking Rules** - Control how multiple fees combine (add, override, or exclusive).
 * **Detailed Breakdown** - Show customers exactly which fees apply and why.
 * **Category & HS Code Matching** - Apply rules based on product categories or HS codes.
@@ -66,10 +66,9 @@ Plugin calculates each fee separately and shows total
 
 1. Install and activate the plugin.
 2. Go to WooCommerce → Settings → Tax → Customs Fees.
-3. Select a preset template (e.g., "US General Import").
-4. Click "Add Preset Rules".
-5. Set product origin countries in your product settings.
-6. Fees automatically appear at checkout!
+3. Click "Add New Rule" and enter the origin, destination and fee for each import route you sell to.
+4. Set product origin countries in your product settings.
+5. Fees automatically appear at checkout!
 
 = Compatibility =
 
@@ -101,7 +100,7 @@ Plugin calculates each fee separately and shows total
 After activation:
 1. You'll see a setup notice prompting you to configure products.
 2. Add country of origin to your products (bulk edit supported).
-3. Configure fee rules using presets or custom rules.
+3. Add your fee rules.
 4. Test with a sample order.
 
 == Frequently Asked Questions ==
@@ -135,11 +134,9 @@ Yes, the plugin is compatible with WooCommerce Cart and Checkout blocks. Fees di
 
 = Can I import preset rules? =
 
-Yes! The plugin includes 30+ preset templates for common trade routes:
-- US tariffs from various countries
-- UK/EU Brexit-related rules
-- Free trade agreements
-You can import presets with one click and add to existing rules.
+The plugin does not include built-in rates. Import rates change often, and an out-of-date rate charges the wrong fee, so you add the rules that apply to your store.
+
+Developers can add rule templates through the `cfwc_preset_templates` filter. When a template is added, a preset loader appears on the settings screen, and its rules can be added to your existing rules with one click.
 
 = How do I set product origin countries? =
 

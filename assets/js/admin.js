@@ -1381,7 +1381,7 @@
         tbody.append(
           '<tr class="no-rules"><td colspan="9">' +
             (strings.no_rules ||
-              "No rules configured. Use the preset loader above or add rules manually.") +
+              'No rules configured. Click "Add New Rule" to create your first rule.') +
             "</td></tr>"
         );
       } else {
