@@ -64,9 +64,11 @@ class CFWC_Templates {
 		 * Filter available templates.
 		 *
 		 * The plugin no longer ships built-in templates, so the default is an
-		 * empty array. Each entry, keyed by template id, needs a non-empty
-		 * `name` string and a `rules` array with at least one rule that is a
-		 * non-empty array; `description` is optional.
+		 * empty array. Each entry is keyed by a template id that
+		 * sanitize_text_field() leaves unchanged, and needs a `name` string
+		 * that is not blank and a `rules` array with at least one rule that
+		 * is a non-empty array; `description` is optional. Other entries are
+		 * dropped.
 		 *
 		 * @since 1.0.0
 		 * @param array $templates Available templates. Empty by default.
@@ -82,8 +84,13 @@ class CFWC_Templates {
 		// does not break the whole settings screen.
 		$this->templates = array();
 		foreach ( $templates as $template_id => $template ) {
+			// ajax_apply_template() sanitizes the posted id, so an id that
+			// sanitizing changes could be listed but never applied.
+			if ( sanitize_text_field( (string) $template_id ) !== (string) $template_id ) {
+				continue;
+			}
 			if ( ! is_array( $template )
-				|| ! isset( $template['name'] ) || ! is_string( $template['name'] ) || '' === $template['name']
+				|| ! isset( $template['name'] ) || ! is_string( $template['name'] ) || '' === trim( $template['name'] )
 				|| ! isset( $template['rules'] ) || ! is_array( $template['rules'] ) ) {
 				continue;
 			}

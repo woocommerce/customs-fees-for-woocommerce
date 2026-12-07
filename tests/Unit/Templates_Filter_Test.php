@@ -253,6 +253,92 @@ class Templates_Filter_Test extends \WC_Unit_Test_Case {
 	}
 
 	/**
+	 * Template names that have no visible text.
+	 *
+	 * @return array<string,array{0:string}>
+	 */
+	public function blank_template_name_data(): array {
+		return array(
+			'spaces'          => array( '   ' ),
+			'tab and newline' => array( "\t\n" ),
+		);
+	}
+
+	/**
+	 * @testdox get_templates() drops a template whose name is only whitespace.
+	 *
+	 * @dataProvider blank_template_name_data
+	 *
+	 * @param string $name Template name.
+	 */
+	public function test_get_templates_drops_blank_name( string $name ): void {
+		$template         = $this->third_party_template();
+		$template['name'] = $name;
+		add_filter(
+			'cfwc_preset_templates',
+			function ( $templates ) use ( $template ) {
+				$templates['blank_name'] = $template;
+				return $templates;
+			}
+		);
+
+		$this->assertSame( array(), $this->sut->get_templates(), 'A template with a blank name was kept.' );
+	}
+
+	/**
+	 * Template ids that sanitize_text_field() changes, so the import request
+	 * can never match them.
+	 *
+	 * @return array<string,array{0:string}>
+	 */
+	public function unsanitized_template_id_data(): array {
+		return array(
+			'double space'   => array( 'acme  mx' ),
+			'leading space'  => array( ' acme_mx' ),
+			'trailing space' => array( 'acme_mx ' ),
+			'html tag'       => array( '<b>acme_mx</b>' ),
+			'tab'            => array( "acme\tmx" ),
+		);
+	}
+
+	/**
+	 * @testdox get_templates() drops a template whose id the import request cannot match.
+	 *
+	 * @dataProvider unsanitized_template_id_data
+	 *
+	 * @param string $template_id Template id.
+	 */
+	public function test_get_templates_drops_id_changed_by_sanitizing( string $template_id ): void {
+		$template = $this->third_party_template();
+		add_filter(
+			'cfwc_preset_templates',
+			function ( $templates ) use ( $template, $template_id ) {
+				$templates[ $template_id ] = $template;
+				$templates['acme_mx']      = $template;
+				return $templates;
+			}
+		);
+
+		$this->assertSame( array( 'acme_mx' => $template ), $this->sut->get_templates() );
+	}
+
+	/**
+	 * @testdox get_templates() keeps a numeric template id.
+	 */
+	public function test_get_templates_keeps_numeric_id(): void {
+		$template = $this->third_party_template();
+		add_filter(
+			'cfwc_preset_templates',
+			function ( $templates ) use ( $template ) {
+				$templates[] = $template;
+				return $templates;
+			}
+		);
+
+		$this->assertSame( array( 0 => $template ), $this->sut->get_templates() );
+	}
+
+	/**
 	 * Rule lists that leave no usable rule.
 	 *
 	 * @return array<string,array{0:array}>
