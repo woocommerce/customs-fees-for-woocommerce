@@ -2,10 +2,21 @@
 
 Welcome! This guide will help you set up customs fee calculations in under five minutes.
 
+## Before you start: you set the rates
+
+The plugin includes no duty, tariff or tax rates. It applies only the rules you create, and you are responsible for each rate. Check rates against official sources before you add or change a rule:
+
+- [USITC Harmonized Tariff Schedule](https://hts.usitc.gov/)
+- [Office of the United States Trade Representative (USTR)](https://ustr.gov/)
+- [U.S. Customs and Border Protection (CBP)](https://www.cbp.gov/trade/basic-import-export)
+
+For other destinations, check with that country's customs authority. The rates in this guide are examples.
+
 ## Step 1: Access settings (30 seconds)
 
-After activating the plugin, navigate to:
-**WooCommerce > Settings > Tax > Customs Fees**
+After activating the plugin, go to **Plugins** and click **Settings** under Customs Fees for WooCommerce.
+
+If taxes are enabled in WooCommerce, the same screen is at **WooCommerce > Settings > Tax > Customs & Import Fees**.
 
 You'll see the main configuration page with two sections:
 
@@ -159,7 +170,7 @@ Use clear, descriptive names like "China Electronics 25% Section 301" instead of
 ### Going live
 
 - [ ] Test with real product data
-- [ ] Verify calculations match regulations
+- [ ] Check each rate against official sources
 - [ ] Update checkout page text if needed
 - [ ] Train customer service team
 ---

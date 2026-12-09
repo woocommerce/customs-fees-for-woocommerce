@@ -58,6 +58,8 @@ Configure test rules covering:
 - HS code-based fees
 - Combined criteria rules
 
+The plugin ships no rates. Create every rule you test with **Add New Rule**. The rates in this guide are test values, not real duty rates. Real rates come from official sources such as the [USITC Harmonized Tariff Schedule](https://hts.usitc.gov/), [USTR](https://ustr.gov/) and [CBP](https://www.cbp.gov/trade/basic-import-export), and the merchant is responsible for them.
+
 #### Test users
 
 - Admin user for configuration
@@ -505,7 +507,7 @@ Using Debug Bar:
 - [ ] Plugin activates without errors
 - [ ] Settings save correctly
 - [ ] Rules create, edit, delete properly
-- [ ] Fees calculate accurately
+- [ ] Fees match the configured rules
 - [ ] Fees display in cart
 - [ ] Fees display in checkout
 - [ ] Fees appear in order emails
