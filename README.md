@@ -3,22 +3,22 @@
 
 # Customs Fees for WooCommerce
 
-Automatically calculate and display import duties, customs fees, and taxes for international WooCommerce orders.
+A flexible fee rule engine that adds customs and import fees to WooCommerce orders, based on rules you set.
 
-Customs Fees for WooCommerce provides transparent international shipping cost calculations by automatically computing import duties, customs fees, and taxes during checkout. Your customers see the complete landed cost upfront, eliminating surprise fees at delivery and reducing cart abandonment.
+Customs Fees for WooCommerce matches each product in the cart against your rules, by origin country, destination country, category and HS code, and adds the matching fees at checkout. Your customers see the landed cost upfront, which reduces surprise fees at delivery and cart abandonment. The plugin includes no duty, tariff or tax rates: you set the rates and keep them up to date.
 
 ## Purpose
 
 With the U.S. ending its de minimis exemption on **August 29, 2025**, all international shipments will require customs duties regardless of value. This plugin helps merchants:
 
 - **Add transparency** to international orders.
-- **Prevent cart abandonment** from
+- **Prevent cart abandonment** from surprise fees at delivery.
 
 ## Features
 
 ### Core Functionality
 
-- **Automated Fee Calculation**: Calculate customs fees based on percentage or flat rates.
+- **Fee Rules You Control**: Charge each fee as a percentage or a flat amount, at the rate you set.
 - **Origin-Based Rules**: Set different fees based on product origin countries.
 - **Rule Templates from Extensions**: Other plugins can add rule templates through the `cfwc_preset_templates` filter. No rates are built in, because import rates change often.
 - **Product-Level Settings**: Define origin country and HS codes for individual products.
@@ -64,23 +64,27 @@ With the U.S. ending its de minimis exemption on **August 29, 2025**, all intern
 
 ### 1. Configure global settings
 
-Navigate to **WooCommerce > Settings > Tax > Customs Fees** and set your default product origin country.
+Go to **Plugins** and click **Settings** under Customs Fees for WooCommerce. Set your default product origin country.
+
+If taxes are enabled in WooCommerce, the same screen is at **WooCommerce > Settings > Tax > Customs & Import Fees**.
 
 ### 2. Create your first rule
 
-Click **Add New Rule** and configure:
+Click **Add New Rule** and fill in:
 
-- Rule name (e.g., "EU Electronics Import")
+- Fee label (e.g., "EU Electronics Import")
 - Origin and destination countries
-- Fee type (percentage or fixed amount)
-- Matching criteria (categories, HS codes, or all products)
+- Products the rule covers (All Products, By Category, By HS Code, or Category + HS Code)
+- Type (Percentage or Flat) and the rate
+
+Click **Save** on the rule, then **Save changes**. You set each rate. Check it against the official sources in [You set the rates](#you-set-the-rates).
 
 ### 3. Configure products
 
-Edit products to add:
+On each product, open **Product data > Inventory** and set:
 
-- **Country of Origin** - Manufacturing country
-- **HS Code** - Harmonized System classification code
+- **Country of Origin (Customs Fees)** - The country where the product is made
+- **HS/Tariff Code (Customs Fees)** - Harmonized System classification code (optional)
 
 #### Variable Products
 
@@ -92,9 +96,11 @@ For variable products, you can:
 
 ### 4. Test the checkout
 
-Add products to cart and proceed to checkout to see customs fees calculated automatically.
+Add products to the cart and go to checkout. The fees from your matching rules show in the totals.
 
 ## Usage examples
+
+The rates in these examples are made up. Use the rates that apply to your products.
 
 ### Example 1: General import duty
 
@@ -292,7 +298,7 @@ A: The fees are calculated and displayed for transparency. Actual collection dep
 A: Currently, fees are configured at the country level. For region-specific fees, use the developer filters to implement custom logic.
 
 **Q: How do I keep fees updated with changing regulations?**
-A: Regularly review and update your rules based on current customs regulations. You can export rules for backup before making changes.
+A: Review your rules when rates change. Check each rate against the official sources listed in [You set the rates](#you-set-the-rates).
 
 **Q: Is this compatible with multicurrency plugins?**
 A: Yes, the plugin uses WooCommerce's currency system and works with properly configured multicurrency plugins.
@@ -317,17 +323,19 @@ This plugin follows:
 - WooCommerce development guidelines.
 - PSR-4 autoloading where applicable.
 
-## ⚠️ Disclaimer
+## You set the rates
 
-This plugin provides **estimated** customs fees for display purposes. Actual customs fees may vary based on:
+This plugin is a fee rule engine. It includes no duty, tariff or tax rates, and it does not know which rate applies to a product. It charges only the fees in the rules you create, so you are responsible for each rate and for keeping it current.
 
-- Current regulations
-- Product classifications
-- Declared values
-- Inspection outcomes
-- Additional processing fees
+The fees shown at checkout are estimates. The amount customs charges can differ because of current regulations, product classification, declared value, inspection outcomes and processing fees.
 
-Always verify with official customs authorities for accurate fee information.
+Check rates against official sources before you add or change a rule:
+
+- [USITC Harmonized Tariff Schedule](https://hts.usitc.gov/)
+- [Office of the United States Trade Representative (USTR)](https://ustr.gov/)
+- [U.S. Customs and Border Protection (CBP): Basic Importing and Exporting](https://www.cbp.gov/trade/basic-import-export)
+
+For other destinations, check with that country's customs authority.
 
 ## License
 
