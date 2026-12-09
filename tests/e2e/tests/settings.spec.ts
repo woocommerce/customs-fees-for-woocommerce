@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { watchAdminJsErrors } from '../utils/admin-js-errors';
 import { expectNoPhpErrors } from '../utils/php-errors';
 import { createRestClient } from '../utils/rest';
 import { ensureTaxesEnabled } from '../utils/provisioning';
@@ -10,6 +11,10 @@ import {
 } from '../utils/customs-rules';
 
 const RULE_LABEL = 'E2E Settings Rule';
+
+// Shown in the rules table when no rule is saved (rules-section.php).
+const EMPTY_RULES_TEXT =
+	'No rules configured. Click "Add New Rule" to create your first rule.';
 
 // Set once ensureTaxesEnabled() has passed its disposable-store check.
 // Playwright runs afterEach even when beforeEach throws, so without this a
@@ -35,9 +40,29 @@ test.describe( 'Customs rules editor', () => {
 		}
 	} );
 
+	test( 'the rules screen has no preset loader and shows the empty-state text', async ( {
+		page,
+	} ) => {
+		const expectNoAdminJsErrors = watchAdminJsErrors( page );
+		await page.goto( CUSTOMS_SETTINGS_PATH );
+		await expectNoPhpErrors( page );
+
+		// The plugin ships no presets, so the loader only renders when a
+		// third party adds templates through cfwc_preset_templates.
+		await expect( page.locator( '.cfwc-preset-loader' ) ).toHaveCount( 0 );
+		await expect( page.locator( '#cfwc-preset-select' ) ).toHaveCount( 0 );
+		await expect(
+			page.locator( '#cfwc-rules-tbody tr.no-rules' )
+		).toHaveText( EMPTY_RULES_TEXT );
+		// page.goto() waits for the load event, so admin.js's ready handlers
+		// have run by now.
+		expectNoAdminJsErrors();
+	} );
+
 	test( 'a rule added in the editor persists after Save changes', async ( {
 		page,
 	} ) => {
+		const expectNoAdminJsErrors = watchAdminJsErrors( page );
 		await page.goto( CUSTOMS_SETTINGS_PATH );
 		await expectNoPhpErrors( page );
 
@@ -87,5 +112,6 @@ test.describe( 'Customs rules editor', () => {
 		await expect( page.locator( '#cfwc-rules-tbody' ) ).toContainText(
 			RULE_LABEL
 		);
+		expectNoAdminJsErrors();
 	} );
 } );
