@@ -86,10 +86,12 @@ class Templates_Ajax_Test extends \WP_Ajax_UnitTestCase {
 	}
 
 	/**
-	 * @testdox The cfwc_get_templates action returns the templates added through the filter.
+	 * A template as a third party would add it through the filter.
+	 *
+	 * @return array<string,mixed>
 	 */
-	public function test_get_templates_action_returns_filter_templates(): void {
-		$template = array(
+	private function acme_mx_template(): array {
+		return array(
 			'name'        => 'Acme Mexico Duty',
 			'description' => 'Third-party template.',
 			'rules'       => array(
@@ -101,6 +103,13 @@ class Templates_Ajax_Test extends \WP_Ajax_UnitTestCase {
 				),
 			),
 		);
+	}
+
+	/**
+	 * Add the acme_mx template through the cfwc_preset_templates filter.
+	 */
+	private function add_acme_mx_template(): void {
+		$template = $this->acme_mx_template();
 		add_filter(
 			'cfwc_preset_templates',
 			function ( $templates ) use ( $template ) {
@@ -108,11 +117,32 @@ class Templates_Ajax_Test extends \WP_Ajax_UnitTestCase {
 				return $templates;
 			}
 		);
+	}
+
+	/**
+	 * A rule saved before a template is applied.
+	 *
+	 * @return array<int,array<string,string>>
+	 */
+	private function saved_manual_rules(): array {
+		return array(
+			array(
+				'rule_id' => 'manual_rule',
+				'label'   => 'Manual rule',
+			),
+		);
+	}
+
+	/**
+	 * @testdox The cfwc_get_templates action returns the templates added through the filter.
+	 */
+	public function test_get_templates_action_returns_filter_templates(): void {
+		$this->add_acme_mx_template();
 
 		$response = json_decode( $this->get_templates_response(), true );
 
 		$this->assertTrue( $response['success'], 'The action did not succeed.' );
-		$this->assertSame( array( 'acme_mx' => $template ), $response['data'], 'The action did not return the filter template.' );
+		$this->assertSame( array( 'acme_mx' => $this->acme_mx_template() ), $response['data'], 'The action did not return the filter template.' );
 	}
 
 	/**
@@ -142,12 +172,8 @@ class Templates_Ajax_Test extends \WP_Ajax_UnitTestCase {
 	 * @param string $action AJAX action name.
 	 */
 	public function test_apply_template_action_rejects_unknown_id( string $action ): void {
-		$existing = array(
-			array(
-				'rule_id' => 'manual_rule',
-				'label'   => 'Manual rule',
-			),
-		);
+		$this->add_acme_mx_template();
+		$existing = $this->saved_manual_rules();
 		update_option( 'cfwc_rules', $existing );
 		$_POST['template_id'] = 'nope_xyz';
 		$_POST['append']      = 'true';
@@ -156,5 +182,29 @@ class Templates_Ajax_Test extends \WP_Ajax_UnitTestCase {
 
 		$this->assertSame( '{"success":false,"data":{"message":"Failed to apply preset."}}', $response, 'The action did not send the existing error.' );
 		$this->assertSame( $existing, get_option( 'cfwc_rules' ), 'The saved rules changed.' );
+	}
+
+	/**
+	 * @testdox The $action action appends the posted filter template to the saved rules.
+	 *
+	 * @dataProvider apply_template_action_data
+	 *
+	 * @param string $action AJAX action name.
+	 */
+	public function test_apply_template_action_appends_posted_template( string $action ): void {
+		$this->add_acme_mx_template();
+		update_option( 'cfwc_rules', $this->saved_manual_rules() );
+		$_POST['template_id'] = 'acme_mx';
+		$_POST['append']      = 'true';
+
+		$response = json_decode( $this->action_response( $action ), true );
+		$saved    = get_option( 'cfwc_rules' );
+
+		$this->assertTrue( $response['success'], 'The action did not succeed.' );
+		$this->assertSame( '1 preset rules added successfully.', $response['data']['message'], 'The action did not send the append message.' );
+		$this->assertSame( 1, $response['data']['added'], 'The action did not report one added rule.' );
+		$this->assertSame( 0, $response['data']['duplicates'], 'The action reported duplicates.' );
+		$this->assertSame( $saved, $response['data']['rules'], 'The action did not send the saved rules.' );
+		$this->assertSame( array( 'Manual rule', 'Acme MX Duty' ), array_column( $saved, 'label' ), 'The template rule was not saved after the existing rule.' );
 	}
 }
