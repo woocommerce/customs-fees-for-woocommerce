@@ -5,7 +5,8 @@
  * Covers CUSFEES-12 finding #1: appending a two-rule compound preset (duty +
  * tax-with-base_includes) to a store that already has a general rule for the
  * same destination silently drops the new rules, so the dependency that makes
- * the fix work is never added.
+ * the fix work is never added. The preset comes from the cfwc_preset_templates
+ * filter, since the plugin ships no built-in presets.
  *
  * @package Customs_Fees_For_WooCommerce
  */
@@ -31,7 +32,7 @@ class Preset_Append_Test extends \WC_Unit_Test_Case {
 	 */
 	public function setUp(): void {
 		parent::setUp();
-		add_filter( 'cfwc_preset_templates', array( $this, 'add_canada_gst_template' ) );
+		add_filter( 'cfwc_preset_templates', array( $this, 'add_compound_template' ) );
 		$this->sut = new \CFWC_Templates();
 		delete_option( 'cfwc_rules' );
 	}
@@ -40,47 +41,47 @@ class Preset_Append_Test extends \WC_Unit_Test_Case {
 	 * Tear down test fixtures.
 	 */
 	public function tearDown(): void {
-		remove_filter( 'cfwc_preset_templates', array( $this, 'add_canada_gst_template' ) );
+		remove_filter( 'cfwc_preset_templates', array( $this, 'add_compound_template' ) );
 		delete_option( 'cfwc_rules' );
 		parent::tearDown();
 	}
 
 	/**
-	 * Add the compound "Canada GST & Duty" template through the filter.
+	 * Add a compound tax and duty template through the filter.
 	 *
-	 * The plugin no longer ships built-in presets, so the fixture is the
-	 * canada_gst template as 1.3.7 shipped it: a GST rule whose base includes
-	 * the duty rule, listed before that duty rule.
+	 * A tax rule whose base includes the duty rule, listed before that duty
+	 * rule, both for Canada. This is the shape a third-party compound
+	 * template has.
 	 *
 	 * @param array $templates Templates from earlier callbacks.
 	 * @return array
 	 */
-	public function add_canada_gst_template( $templates ): array {
-		$templates['canada_gst'] = array(
-			'name'        => 'Canada GST & Duty',
-			'description' => 'Canadian GST and import duties',
+	public function add_compound_template( $templates ): array {
+		$templates['acme_ca_pair'] = array(
+			'name'        => 'Acme CA Tax & Duty',
+			'description' => 'Third-party tax and duty template.',
 			'rules'       => array(
 				array(
-					'rule_id'          => 'canada_gst_gst',
+					'rule_id'          => 'acme_ca_tax',
 					'country'          => 'CA',
 					'origin_country'   => '',
 					'type'             => 'percentage',
-					'rate'             => 5,
+					'rate'             => 6,
 					'amount'           => 0,
-					'label'            => 'Canada GST (Import)',
+					'label'            => 'Acme CA Tax',
 					'taxable'          => false,
 					'tax_class'        => '',
 					'valuation_method' => 'cif',
-					'base_includes'    => array( 'canada_gst_duty' ),
+					'base_includes'    => array( 'acme_ca_duty' ),
 				),
 				array(
-					'rule_id'          => 'canada_gst_duty',
+					'rule_id'          => 'acme_ca_duty',
 					'country'          => 'CA',
 					'origin_country'   => '',
 					'type'             => 'percentage',
-					'rate'             => 8,
+					'rate'             => 9,
 					'amount'           => 0,
-					'label'            => 'Canada Duty (Import)',
+					'label'            => 'Acme CA Duty',
 					'taxable'          => false,
 					'tax_class'        => '',
 					'valuation_method' => 'fob',
@@ -112,7 +113,7 @@ class Preset_Append_Test extends \WC_Unit_Test_Case {
 	 *
 	 * @return array<int,array<string,mixed>>
 	 */
-	private function existing_canada_duty_rule(): array {
+	private function existing_ca_duty_rule(): array {
 		return array(
 			array(
 				'rule_id'          => 'manual_uuid_123',
@@ -121,9 +122,9 @@ class Preset_Append_Test extends \WC_Unit_Test_Case {
 				'from_country'     => '',
 				'match_type'       => 'all',
 				'type'             => 'percentage',
-				'rate'             => 8,
+				'rate'             => 9,
 				'amount'           => 0,
-				'label'            => 'Canada Duty (Import)',
+				'label'            => 'Acme CA Duty',
 				'taxable'          => false,
 				'tax_class'        => '',
 				'valuation_method' => 'inherit',
@@ -135,54 +136,54 @@ class Preset_Append_Test extends \WC_Unit_Test_Case {
 	}
 
 	/**
-	 * @testdox Appending the Canada preset to an empty store links GST to duty.
+	 * @testdox Appending the compound template to an empty store links the tax rule to the duty rule.
 	 */
 	public function test_append_to_empty_store_links_dependency(): void {
-		$this->sut->apply_template( 'canada_gst', true );
+		$this->sut->apply_template( 'acme_ca_pair', true );
 
 		$rules = get_option( 'cfwc_rules', array() );
-		$gst   = $this->find_by_label( $rules, 'Canada GST (Import)' );
-		$duty  = $this->find_by_label( $rules, 'Canada Duty (Import)' );
+		$tax   = $this->find_by_label( $rules, 'Acme CA Tax' );
+		$duty  = $this->find_by_label( $rules, 'Acme CA Duty' );
 
 		$this->assertNotNull( $duty, 'The duty rule should be added.' );
-		$this->assertNotNull( $gst, 'The GST rule should be added.' );
+		$this->assertNotNull( $tax, 'The tax rule should be added.' );
 		$this->assertContains(
 			$duty['rule_id'],
-			$gst['base_includes'],
-			'GST must depend on the duty rule so its base is CIF + Duty.'
+			$tax['base_includes'],
+			'The tax rule must depend on the duty rule so its base is CIF + Duty.'
 		);
 	}
 
 	/**
-	 * @testdox Appending the compound preset over an existing general CA rule adds the GST rule and remaps its dependency.
+	 * @testdox Appending the compound template over an existing general CA rule adds the tax rule and remaps its dependency.
 	 *
 	 * Regression coverage for CUSFEES-12 finding #1. Previously, the
 	 * "conflicting general rules" dedup heuristic in apply_template() dropped
 	 * any new general rule for a destination that already had one, regardless
-	 * of label, silently discarding the GST rule and leaving the merchant
-	 * non-compliant. The fix: detect duplicates by label and remap the GST
+	 * of label, silently discarding the tax rule and leaving the merchant
+	 * non-compliant. The fix: detect duplicates by label and remap the tax
 	 * rule's base_includes onto the existing duty rule's rule_id.
 	 */
 	public function test_append_over_existing_general_rule_preserves_dependency(): void {
-		$existing = $this->existing_canada_duty_rule();
+		$existing = $this->existing_ca_duty_rule();
 		update_option( 'cfwc_rules', $existing );
 
-		$result = $this->sut->apply_template( 'canada_gst', true );
+		$result = $this->sut->apply_template( 'acme_ca_pair', true );
 
 		$this->assertIsArray( $result );
-		$this->assertSame( 1, $result['added'], 'GST rule should be added.' );
+		$this->assertSame( 1, $result['added'], 'The tax rule should be added.' );
 		$this->assertSame( 1, $result['duplicates'], 'Duty rule should be detected as the duplicate.' );
 
 		$rules = get_option( 'cfwc_rules', array() );
-		$gst   = $this->find_by_label( $rules, 'Canada GST (Import)' );
+		$tax   = $this->find_by_label( $rules, 'Acme CA Tax' );
 
-		$this->assertCount( 2, $rules, 'Existing duty + new GST should be present.' );
-		$this->assertNotNull( $gst, 'The GST rule should be added even when a duty rule already exists.' );
-		$this->assertNotEmpty( $gst['base_includes'], 'The GST rule must keep a resolvable duty dependency.' );
+		$this->assertCount( 2, $rules, 'Existing duty + new tax rule should be present.' );
+		$this->assertNotNull( $tax, 'The tax rule should be added even when a duty rule already exists.' );
+		$this->assertNotEmpty( $tax['base_includes'], 'The tax rule must keep a resolvable duty dependency.' );
 		$this->assertSame(
 			$existing[0]['rule_id'],
-			$gst['base_includes'][0],
-			'GST base_includes must be remapped to the existing duty rule_id, not the preset placeholder.'
+			$tax['base_includes'][0],
+			'The tax rule base_includes must be remapped to the existing duty rule_id, not the template placeholder.'
 		);
 	}
 
@@ -200,9 +201,9 @@ class Preset_Append_Test extends \WC_Unit_Test_Case {
 					'from_country'     => '',
 					'match_type'       => 'all',
 					'type'             => 'percentage',
-					'rate'             => 5,
+					'rate'             => 7,
 					'amount'           => 0,
-					'label'            => 'Canada Duty (Import)',
+					'label'            => 'Acme CA Duty',
 					'taxable'          => false,
 					'tax_class'        => '',
 					'valuation_method' => 'inherit',
@@ -211,7 +212,7 @@ class Preset_Append_Test extends \WC_Unit_Test_Case {
 			)
 		);
 
-		$result = $this->sut->apply_template( 'canada_gst', true );
+		$result = $this->sut->apply_template( 'acme_ca_pair', true );
 
 		$this->assertSame( 2, $result['added'], 'Both CA rules should be added; US rule with same label is irrelevant.' );
 		$this->assertSame( 0, $result['duplicates'] );
@@ -246,9 +247,63 @@ class Preset_Append_Test extends \WC_Unit_Test_Case {
 			)
 		);
 
-		$result = $this->sut->apply_template( 'canada_gst', true );
+		$result = $this->sut->apply_template( 'acme_ca_pair', true );
 
 		$this->assertSame( 2, $result['added'], 'Both preset rules should be added; existing rule has a different label.' );
 		$this->assertSame( 0, $result['duplicates'] );
+	}
+
+	/**
+	 * Saved rule_ids that collide with the template's duty rule, and the id
+	 * the appended duty rule should get.
+	 *
+	 * @return array<string,array{0:string[],1:string}>
+	 */
+	public function colliding_rule_id_data(): array {
+		return array(
+			'id taken'             => array( array( 'acme_ca_duty' ), 'acme_ca_duty_2' ),
+			'id and _2 suffix taken' => array( array( 'acme_ca_duty', 'acme_ca_duty_2' ), 'acme_ca_duty_3' ),
+		);
+	}
+
+	/**
+	 * @testdox Appending suffixes a colliding rule_id and remaps the dependency onto the new id.
+	 *
+	 * @dataProvider colliding_rule_id_data
+	 *
+	 * @param string[] $saved_ids   rule_ids of the saved rules.
+	 * @param string   $expected_id rule_id the appended duty rule should get.
+	 */
+	public function test_append_suffixes_colliding_rule_id( array $saved_ids, string $expected_id ): void {
+		$existing = array();
+		foreach ( $saved_ids as $saved_id ) {
+			$existing[] = array(
+				'rule_id'       => $saved_id,
+				'country'       => 'CA',
+				'to_country'    => 'CA',
+				'from_country'  => '',
+				'match_type'    => 'all',
+				'type'          => 'percentage',
+				'rate'          => 2,
+				'amount'        => 0,
+				'label'         => 'Manual ' . $saved_id,
+				'taxable'       => false,
+				'tax_class'     => '',
+				'base_includes' => array(),
+			);
+		}
+		update_option( 'cfwc_rules', $existing );
+
+		$result = $this->sut->apply_template( 'acme_ca_pair', true );
+
+		$rules = get_option( 'cfwc_rules', array() );
+		$tax   = $this->find_by_label( $rules, 'Acme CA Tax' );
+		$duty  = $this->find_by_label( $rules, 'Acme CA Duty' );
+
+		$this->assertSame( 2, $result['added'], 'Both template rules should be added; the saved rules have other labels.' );
+		$this->assertSame( 0, $result['duplicates'], 'A rule_id collision is not a duplicate.' );
+		$this->assertSame( $expected_id, $duty['rule_id'], 'The duty rule should get the next free rule_id suffix.' );
+		$this->assertSame( array( $expected_id ), $tax['base_includes'], 'The tax rule should depend on the suffixed duty rule.' );
+		$this->assertSame( $existing, array_slice( $rules, 0, count( $existing ) ), 'The saved rules should not change.' );
 	}
 }
