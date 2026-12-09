@@ -261,7 +261,7 @@ class Preset_Append_Test extends \WC_Unit_Test_Case {
 	 */
 	public function colliding_rule_id_data(): array {
 		return array(
-			'id taken'             => array( array( 'acme_ca_duty' ), 'acme_ca_duty_2' ),
+			'id taken'               => array( array( 'acme_ca_duty' ), 'acme_ca_duty_2' ),
 			'id and _2 suffix taken' => array( array( 'acme_ca_duty', 'acme_ca_duty_2' ), 'acme_ca_duty_3' ),
 		);
 	}
