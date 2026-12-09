@@ -360,6 +360,7 @@ GNU General Public License for more details.
 - Tweak - WooCommerce 11.4 Compatibility.
 - Tweak - WordPress 7.2 Compatibility.
 - Tweak - Remove the built-in rate presets (tariff, VAT and GST). Import rates change often, so a built-in preset can go out of date and charge the wrong fee. Existing rules are not changed.
+- Tweak - Update the HS/Tariff Code field help text to say that rules match products by this code.
 
 ### Version 1.3.8
 
