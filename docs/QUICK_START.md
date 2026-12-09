@@ -74,7 +74,7 @@ Edit any product and scroll to **Product data > Inventory**:
 
 1. **Country of Origin:** Select "China"
 2. **HS Code:** Enter code (e.g., "6109" for T-shirts)
-   - Optional but recommended for precise calculations
+   - Optional. Needed only for rules that match by HS code.
 
 Click **Update** to save.
 
@@ -162,7 +162,7 @@ Use clear, descriptive names like "China Electronics 25% Section 301" instead of
 
 ### Advanced configuration
 
-- [ ] Add HS codes for precise calculations
+- [ ] Add HS codes if your rules match by HS code
 - [ ] Configure category-specific rules
 - [ ] Set up rule priorities
 - [ ] Import bulk rules via CSV

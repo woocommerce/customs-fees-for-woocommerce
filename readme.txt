@@ -113,7 +113,7 @@ If taxes are enabled in WooCommerce, the same screen is at WooCommerce > Setting
 = First Time Setup =
 
 After activation:
-1. You'll see a setup notice prompting you to configure products.
+1. A setup notice appears. Click "Configure Rules" to open the settings.
 2. Add country of origin to your products (bulk edit supported).
 3. Add your fee rules with "Add New Rule". You set each rate, so check it against official sources.
 4. Test with a sample order.
@@ -165,8 +165,8 @@ Developers can add rule templates through the `cfwc_preset_templates` filter. Wh
 
 Edit each product individually:
 1. Go to product edit page
-2. Find "Customs & Import Settings" metabox
-3. Set Country of Origin and optional HS Code
+2. Open Product data > Inventory
+3. Set "Country of Origin (Customs Fees)" and, optionally, "HS/Tariff Code (Customs Fees)"
 4. Save the product
 
 For variable products:
