@@ -1,8 +1,11 @@
 import { expect, type Page } from '@playwright/test';
 
-// The plugin's admin script. wp-env loads admin.js (SCRIPT_DEBUG on), QIT
-// loads admin.min.js.
-const ADMIN_SCRIPT = /\/assets\/js\/admin(\.min)?\.js/;
+// The plugin's admin script, and not another plugin's assets/js/admin.js.
+// The folder name is the one smoke.spec.ts uses: QIT unpacks the zip and
+// wp-env mounts the checkout into this folder. wp-env loads admin.js
+// (SCRIPT_DEBUG on), QIT loads admin.min.js.
+const ADMIN_SCRIPT =
+	/\/customs-fees-for-woocommerce\/assets\/js\/admin(\.min)?\.js/;
 
 /**
  * Collect console errors and uncaught exceptions that come from the plugin's

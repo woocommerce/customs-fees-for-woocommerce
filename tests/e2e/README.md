@@ -6,7 +6,7 @@ Playwright suite for Customs Fees for WooCommerce, packaged as a QIT custom E2E 
 
 - **Smoke**: wp-admin loads with no fatal PHP errors, the plugin is active, and the Tax → Customs Fees section renders without the preset loader.
 - **Rules editor**: with no rules, the screen shows the empty-state text and no preset loader. A rule added in the UI persists after Save changes.
-- **Admin script**: the settings specs fail on any console error or uncaught exception from `assets/js/admin.js` (`utils/admin-js-errors.ts`). Console warnings, such as jQuery Migrate deprecations, do not count.
+- **Admin script**: the settings and smoke specs fail on any console error or uncaught exception from `assets/js/admin.js` (`utils/admin-js-errors.ts`). Console warnings, such as jQuery Migrate deprecations, do not count.
 - **Classic checkout**: a product made in CN shipped to GB gets the `Customs & Import Fees` fee (10%, $10.00 on $100.00), and the order records it. Shipping to the US (the store country) gets no fee.
 - **Blocks checkout**: the same fee through the Store API and the Checkout block, recorded on the order.
 
