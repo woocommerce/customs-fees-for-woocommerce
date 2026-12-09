@@ -131,7 +131,7 @@ npx wp-env logs
 
 ### Changelog
 
-- Two changelog locations: `changelog.txt` and `README.md`. `readme.txt` has no changelog section (removed in 4de4058: woorelease does not maintain readme.txt for WooCommerce.com-only products).
+- Two changelog locations: `changelog.txt` and `README.md`. `readme.txt` has no changelog section, because release tooling does not maintain readme.txt for WooCommerce.com-only products.
 - Format in `changelog.txt`: `YYYY-MM-DD - version X.Y.Z` followed by `* Type - Description.`
 - Types: `Add`, `Fix`, `Tweak`, `Update`, `Dev`.
 
