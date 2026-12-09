@@ -130,14 +130,14 @@ class Templates_Filter_Test extends \WC_Unit_Test_Case {
 	}
 
 	/**
-	 * Template ids that do not exist once the built-in presets are gone.
+	 * Template ids that no filter provides.
 	 *
 	 * @return array<string,array{0:string}>
 	 */
 	public function unknown_template_id_data(): array {
 		return array(
-			'random id'               => array( 'nope_xyz' ),
-			'removed built-in preset' => array( 'canada_gst' ),
+			'random id' => array( 'nope_xyz' ),
+			'empty id'  => array( '' ),
 		);
 	}
 
@@ -161,6 +161,75 @@ class Templates_Filter_Test extends \WC_Unit_Test_Case {
 		$this->assertFalse( $this->sut->apply_template( $template_id, true ) );
 		$this->assertFalse( $this->sut->apply_template( $template_id, false ) );
 		$this->assertSame( $existing, get_option( 'cfwc_rules' ) );
+	}
+
+	/**
+	 * A rule saved before a template is applied.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function manual_rule(): array {
+		return array(
+			'rule_id'      => 'manual_rule',
+			'to_country'   => 'DE',
+			'from_country' => '',
+			'type'         => 'percentage',
+			'rate'         => 4,
+			'label'        => 'Manual rule',
+		);
+	}
+
+	/**
+	 * Labels of the saved rules, in order.
+	 *
+	 * @return string[]
+	 */
+	private function saved_labels(): array {
+		return array_column( get_option( 'cfwc_rules', array() ), 'label' );
+	}
+
+	/**
+	 * @testdox apply_template() appends a filter-provided template to the saved rules.
+	 */
+	public function test_apply_template_appends_filter_template(): void {
+		$this->add_third_party_template();
+		update_option( 'cfwc_rules', array( $this->manual_rule() ) );
+
+		$result = $this->sut->apply_template( 'acme_mx', true );
+
+		$this->assertSame(
+			array(
+				'success'     => true,
+				'added'       => 1,
+				'duplicates'  => 0,
+				'total_rules' => 2,
+			),
+			$result,
+			'Appending should report one added rule next to the saved one.'
+		);
+		$this->assertSame( array( 'Manual rule', 'Acme MX Duty' ), $this->saved_labels(), 'The saved rule should be kept and the template rule added after it.' );
+	}
+
+	/**
+	 * @testdox apply_template() replaces the saved rules with a filter-provided template.
+	 */
+	public function test_apply_template_replaces_rules_with_filter_template(): void {
+		$this->add_third_party_template();
+		update_option( 'cfwc_rules', array( $this->manual_rule() ) );
+
+		$result = $this->sut->apply_template( 'acme_mx', false );
+
+		$this->assertSame(
+			array(
+				'success'     => true,
+				'added'       => 1,
+				'duplicates'  => 0,
+				'total_rules' => 1,
+			),
+			$result,
+			'Replacing should report the template rule as the only rule.'
+		);
+		$this->assertSame( array( 'Acme MX Duty' ), $this->saved_labels(), 'Only the template rule should be saved.' );
 	}
 
 	/**
