@@ -2,10 +2,23 @@
 
 Welcome! This guide will help you set up customs fee calculations in under five minutes.
 
+## Before you start: you set the rates
+
+The plugin includes no duty, tariff or tax rates. It applies only the rules you create, and you are responsible for each rate. Check rates against official sources before you add or change a rule:
+
+- [USITC Harmonized Tariff Schedule](https://hts.usitc.gov/)
+- [Office of the United States Trade Representative (USTR)](https://ustr.gov/)
+- [U.S. Customs and Border Protection (CBP)](https://www.cbp.gov/trade/basic-import-export)
+
+For other destinations, check with that country's customs authority. The rates in this guide are examples.
+
 ## Step 1: Access settings (30 seconds)
 
-After activating the plugin, navigate to:
-**WooCommerce > Settings > Tax > Customs Fees**
+After activating the plugin, go to **Plugins** and click **Settings** under Customs Fees for WooCommerce.
+
+If taxes are enabled in WooCommerce, the same screen is at **WooCommerce > Settings > Tax > Customs & Import Fees**.
+
+With taxes off, the screen shows a "Tax is disabled in WooCommerce!" notice. You can ignore it. Fees still work with taxes off.
 
 You'll see the main configuration page with two sections:
 
@@ -28,32 +41,14 @@ Choose how to determine product origin for items without individual settings:
 
 ## Step 3: Create your first rule (2 minutes)
 
-Click **Add New Rule** and configure:
+Click **Add New Rule** and fill in:
 
-### Example: 10 percent import duty from China to United States
+- Fee label (for example, "China to US Import Duty")
+- Origin and destination countries (for example, China to United States)
+- Products the rule covers (All Products, By Category, By HS Code, or Category + HS Code)
+- Type (Percentage or Flat) and the rate (for example, Percentage and 10)
 
-**Basic Information:**
-
-- **Rule Name:** China to US Import Duty
-- **Status:** Active
-
-**Countries:**
-
-- **From Country:** China (CN)
-- **To Country:** United States (US)
-
-**Fee Configuration:**
-
-- **Fee Type:** Percentage
-- **Fee Amount:** 10
-- **Priority:** 10 (default)
-
-**Matching Criteria:**
-
-- **Match Type:** All Products
-- **Stacking Mode:** Add (default)
-
-Click **Save Rule** to activate.
+Click **Save** on the rule, then **Save changes**. The rule is stored only after you click **Save changes**.
 
 ---
 
@@ -63,7 +58,7 @@ Edit any product and scroll to **Product data > Inventory**:
 
 1. **Country of Origin:** Select "China"
 2. **HS Code:** Enter code (e.g., "6109" for T-shirts)
-   - Optional but recommended for precise calculations
+   - Optional. Needed only for rules that match by HS code.
 
 Click **Update** to save.
 
@@ -151,7 +146,7 @@ Use clear, descriptive names like "China Electronics 25% Section 301" instead of
 
 ### Advanced configuration
 
-- [ ] Add HS codes for precise calculations
+- [ ] Add HS codes if your rules match by HS code
 - [ ] Configure category-specific rules
 - [ ] Set up rule priorities
 - [ ] Import bulk rules via CSV
@@ -159,7 +154,7 @@ Use clear, descriptive names like "China Electronics 25% Section 301" instead of
 ### Going live
 
 - [ ] Test with real product data
-- [ ] Verify calculations match regulations
+- [ ] Check each rate against official sources
 - [ ] Update checkout page text if needed
 - [ ] Train customer service team
 ---

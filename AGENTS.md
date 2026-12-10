@@ -12,7 +12,7 @@
 ## Project Knowledge
 
 **Plugin**: Customs Fees for WooCommerce
-**Purpose**: Calculate and display customs/import fees at WooCommerce checkout based on product origin, destination country, HS codes, and category rules.
+**Purpose**: Apply the merchant's own customs/import fee rules at WooCommerce checkout, matched by product origin, destination country, HS code and category. The plugin ships no duty, tariff or tax rates; the merchant sets and maintains every rate.
 **Version**: see the `Version` header in `customs-fees-for-woocommerce.php` (bumped by release tooling)
 
 ### Stack
@@ -50,7 +50,8 @@ tests/playground/       # WordPress Playground preview of PR builds (Blueprint +
 - **Loader class** (`CFWC_Loader`) handles all dependency loading, class init, and hook registration.
 - **Calculator** (`CFWC_Calculator`) is the fee engine -- called via `woocommerce_cart_calculate_fees`.
 - **Rule Matcher** (`CFWC_Rule_Matcher`) matches cart items to configured rules.
-- **Settings** live under WooCommerce > Settings > Tax > Customs Fees.
+- **Settings** live under WooCommerce > Settings > Tax > Customs & Import Fees. WooCommerce hides the Tax tab while taxes are disabled; the "Settings" link on the plugin row (`CFWC_Loader::add_action_links()`) opens the screen either way.
+- **Templates** (`CFWC_Templates`): applies rule templates that third parties add through the `cfwc_preset_templates` filter. The plugin ships no templates, so by default the list is empty and the preset loader in `rules-section.php` does not render.
 - **Fee breakdown** stored in `WC()->session` for display in cart/checkout.
 - **Product meta**: `_cfwc_hs_code` and `_cfwc_country_of_origin` on postmeta.
 - HPOS and Cart/Checkout blocks compatibility declared.
@@ -130,7 +131,7 @@ npx wp-env logs
 
 ### Changelog
 
-- Three changelog locations: `readme.txt`, `changelog.txt`, and `README.md`.
+- Two changelog locations: `changelog.txt` and `README.md`. `readme.txt` has no changelog section, because release tooling does not maintain readme.txt for WooCommerce.com-only products.
 - Format in `changelog.txt`: `YYYY-MM-DD - version X.Y.Z` followed by `* Type - Description.`
 - Types: `Add`, `Fix`, `Tweak`, `Update`, `Dev`.
 
@@ -151,7 +152,8 @@ A Playwright suite lives in `tests/e2e/`, packaged as a QIT custom E2E test pack
 - **No namespaces by design**: The plugin predates namespace adoption and uses the `CFWC_` prefix convention consistently. Do not refactor to namespaces without explicit approval.
 - **Manual require_once loading**: `CFWC_Loader::load_dependencies()` handles all includes. Admin classes are conditionally loaded behind `is_admin()`.
 - **Empty `load_textdomain()`**: The main plugin class does not call `load_plugin_textdomain()`. This plugin is not hosted on WordPress.org, so the WordPress 4.6+ just-in-time auto-loading that covers .org-hosted plugins does not apply here. Without a `load_plugin_textdomain()` call, only translations installed globally in `WP_LANG_DIR/plugins/` are found; bundled `.mo` files in `languages/` are not loaded. This is currently harmless because `languages/` ships only a `.pot` and no `.mo` files, but the first shipped translation would be silently ignored. Whether to implement `load_plugin_textdomain()` is a separate decision (own ticket).
-- **Stub AJAX handlers in Loader**: `ajax_save_rules`, `ajax_delete_rule`, `ajax_load_template` in `CFWC_Loader` are stubs. Actual AJAX handling is in `CFWC_Ajax`.
+- **Stub AJAX handlers in Loader**: `ajax_save_rules`, `ajax_delete_rule`, `ajax_load_template` in `CFWC_Loader` are stubs that end in `wp_die()`. `wp_ajax_cfwc_load_template` is also registered by `CFWC_Templates::init()`, which runs first and exits, so the template stub never runs. `includes/admin/class-cfwc-ajax.php` is not loaded by `CFWC_Loader`.
+- **Built-in presets removed in 1.4.0**: the plugin ships no rate data, and the merchant is responsible for the rates in their rules. Do not add rates back. `cfwc_preset_templates` is the only template source. `CFWC_Templates` and its public methods, the filter, the `wp_ajax_cfwc_load_template`, `wp_ajax_cfwc_get_templates` and `wp_ajax_cfwc_apply_template` actions, the `cfwc_admin.templates` key (an empty object when no templates exist) and the preset i18n strings stay for backward compatibility. Existing `cfwc_rules` rows, including rules added from old presets, are not changed.
 - **composer archive for packaging**: Release ZIPs are built via `composer archive` with exclusion rules in `composer.json`. The `.gitattributes` file also controls `export-ignore`.
 - **Rules dual storage**: Rules are stored via `cfwc_rules` option and cached via `cfwc_rules_cache` transient.
 

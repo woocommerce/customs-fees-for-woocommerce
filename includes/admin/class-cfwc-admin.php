@@ -318,7 +318,7 @@ class CFWC_Admin {
 				'label'       => __( 'HS/Tariff Code (Customs Fees)', 'customs-fees-for-woocommerce' ),
 				'placeholder' => __( 'e.g., 6109.10 or 6109.10.0012', 'customs-fees-for-woocommerce' ),
 				'desc_tip'    => true,
-				'description' => __( 'Harmonized System code for customs classification. This helps calculate accurate import duties.', 'customs-fees-for-woocommerce' ),
+				'description' => __( 'Harmonized System code for customs classification. Rules can match products by this code.', 'customs-fees-for-woocommerce' ),
 				'type'        => 'text',
 			)
 		);

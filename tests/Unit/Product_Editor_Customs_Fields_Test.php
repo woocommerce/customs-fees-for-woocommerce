@@ -112,6 +112,18 @@ class Product_Editor_Customs_Fields_Test extends \WC_Unit_Test_Case {
 	}
 
 	/**
+	 * The HS code help tip says rules match by the code, not that it makes duties accurate.
+	 */
+	public function test_hs_code_help_tip_says_rules_match_by_code(): void {
+		$product = \WC_Helper_Product::create_simple_product();
+
+		$html = $this->render_product_fields( $product->get_id() );
+
+		$this->assertStringContainsString( 'Harmonized System code for customs classification. Rules can match products by this code.', $html );
+		$this->assertStringNotContainsStringIgnoringCase( 'accurate', $html );
+	}
+
+	/**
 	 * The product field names, and so the saved meta keys, do not change.
 	 */
 	public function test_product_field_names_are_unchanged(): void {

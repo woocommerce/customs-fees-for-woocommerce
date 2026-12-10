@@ -74,7 +74,7 @@ Some jurisdictions require different valuation bases for duty vs. import tax:
 - **Australia**: Duty on FOB, GST on customs value + duty
 - **UK/EU**: Duty on CIF, VAT on CIF + duty
 
-A single global FOB/CIF toggle cannot produce compliant results for these countries.
+A single global FOB/CIF toggle cannot match how these countries value goods for duty and for import tax.
 
 ### Per-Rule Valuation Method
 

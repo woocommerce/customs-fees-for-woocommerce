@@ -10,24 +10,35 @@ WC tested up to: 11.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Automatically calculate and display customs fees, import duties, and tariffs at checkout based on product origin and destination countries.
+Add customs and import fees at checkout from fee rules you set, matched by product origin, destination country, category and HS code.
 
 == Description ==
 
-**Customs Fees for WooCommerce** provides transparent, automated customs and import fee calculations directly in your WooCommerce store. Perfect for international sellers who need to show customers the true landed cost at checkout.
+**Customs Fees for WooCommerce** is a flexible fee rule engine for customs and import fees. You create rules by origin country, destination country, product category and HS code. The plugin adds the fees from matching rules to the cart and checkout, so customers see the landed cost before they pay.
+
+You set the rates and keep them up to date. The plugin includes no duty, tariff or tax rates, and it does not know which rate applies to a product.
 
 = Why You Need This? =
 
-With the U.S. ending its de minimis exemption on August 29, 2025, and increasing global trade regulations, showing accurate customs fees is essential for:
+With the U.S. ending its de minimis exemption on August 29, 2025, and increasing global trade regulations, showing customs fees at checkout helps with:
 
 * **Reducing cart abandonment** from surprise fees at delivery
 * **Building customer trust** with transparent total costs
-* **Staying compliant** with international trade regulations
 * **Improving conversion rates** for cross-border sales
+
+= You Set the Rates =
+
+The plugin applies only the rules you create. Import rates change often, so check each rate against official sources before you add or change a rule:
+
+* USITC Harmonized Tariff Schedule: https://hts.usitc.gov/
+* Office of the United States Trade Representative (USTR): https://ustr.gov/
+* U.S. Customs and Border Protection (CBP), Basic Importing and Exporting: https://www.cbp.gov/trade/basic-import-export
+
+For other destinations, check with that country's customs authority.
 
 = Key Features =
 
-* **Smart Rule Engine** - Create unlimited rules based on origin/destination combinations.
+* **Flexible Fee Rule Engine** - Create unlimited rules by origin, destination, category and HS code. You set the rate for each rule.
 * **Percentage-Based Calculations** - Apply customs fees as percentage of product value.
 * **Product Origin Management** - Set country of origin and HS codes per product.
 * **Variable Product Support** - Full support for variable products with parent-level defaults and variation-level overrides.
@@ -40,6 +51,8 @@ With the U.S. ending its de minimis exemption on August 29, 2025, and increasing
 
 = Supported Use Cases =
 
+The rates below are examples, not current duty rates.
+
 **Scenario 1: Mixed Origin Cart**
 Customer orders 3 products:
 - T-shirt from China → 12% duty applies
@@ -50,7 +63,7 @@ Plugin calculates each fee separately and shows total
 **Scenario 2: Country-Specific Rules**
 - Products from EU to US → 8% general duty
 - Products from China to US → 25% tariff
-- Products from Canada to US → 0% (USMCA agreement)
+- Products from Canada to US → 0%
 
 **Scenario 3: Category-Based Rules**
 - Electronics category → 5% duty
@@ -65,10 +78,14 @@ Plugin calculates each fee separately and shows total
 = Quick Start =
 
 1. Install and activate the plugin.
-2. Go to WooCommerce → Settings → Tax → Customs Fees.
-3. Click "Add New Rule" and enter the origin, destination and fee for each import route you sell to.
-4. Set product origin countries in your product settings.
-5. Fees automatically appear at checkout!
+2. Go to Plugins and click Settings under Customs Fees for WooCommerce.
+3. Click "Add New Rule". Enter a fee label, choose the origin and destination, choose Percentage or Flat, and enter the rate. Click "Save" on the rule, then "Save changes".
+4. On each product, open Product data > Inventory and set "Country of Origin (Customs Fees)" to the country where the product is made.
+5. Add a product to the cart and check that the fee shows in the cart and at checkout.
+
+If taxes are enabled in WooCommerce, the same screen is at WooCommerce > Settings > Tax > Customs & Import Fees.
+
+With taxes off, the screen shows a "Tax is disabled in WooCommerce!" notice. You can ignore it. Fees still work with taxes off.
 
 = Compatibility =
 
@@ -84,8 +101,8 @@ Plugin calculates each fee separately and shows total
 
 1. Go to Plugins → Add New in your WordPress admin.
 2. Search for "Customs Fees for WooCommerce".
-3. Click "Install Now" and then ."Activate".
-4. Navigate to WooCommerce → Settings → Tax → Customs Fees.
+3. Click "Install Now" and then "Activate".
+4. Go to Plugins and click Settings under Customs Fees for WooCommerce.
 
 = Manual Installation =
 
@@ -93,14 +110,14 @@ Plugin calculates each fee separately and shows total
 2. Go to Plugins → Add New → Upload Plugin.
 3. Choose the downloaded file and click "Install Now".
 4. Activate the plugin.
-5. Configure at WooCommerce → Settings → Tax → Customs Fees.
+5. Go to Plugins and click Settings under Customs Fees for WooCommerce.
 
 = First Time Setup =
 
 After activation:
-1. You'll see a setup notice prompting you to configure products.
+1. If a setup notice appears, click "Configure Rules" to open the settings.
 2. Add country of origin to your products (bulk edit supported).
-3. Add your fee rules.
+3. Add your fee rules with "Add New Rule". You set each rate, so check it against official sources.
 4. Test with a sample order.
 
 == Frequently Asked Questions ==
@@ -132,18 +149,26 @@ Yes, fees are displayed in both cart and checkout pages. You can see:
 
 Yes, the plugin is compatible with WooCommerce Cart and Checkout blocks. Fees display correctly in block-based checkout flows.
 
-= Can I import preset rules? =
+= How do I set up my fee rules? =
 
-The plugin does not include built-in rates. Import rates change often, and an out-of-date rate charges the wrong fee, so you add the rules that apply to your store.
+The plugin includes no duty, tariff or tax rates. You add a rule for each fee you want to charge:
+1. Go to Plugins and click Settings under Customs Fees for WooCommerce.
+2. Click "Add New Rule".
+3. Enter a fee label and choose the origin and destination countries.
+4. Choose which products the rule covers: All Products, By Category, By HS Code, or Category + HS Code.
+5. Choose Percentage or Flat, enter the rate, and click "Save" on the rule.
+6. Click "Save changes".
 
-Developers can add rule templates through the `cfwc_preset_templates` filter. When a template is added, a preset loader appears on the settings screen, and its rules can be added to your existing rules with one click.
+You are responsible for the rates. See "You Set the Rates" in the Description for the official sources. Review your rules when rates change.
+
+Developers can add rule templates through the `cfwc_preset_templates` filter. When a template is added, a preset loader appears on the settings screen.
 
 = How do I set product origin countries? =
 
 Edit each product individually:
 1. Go to product edit page
-2. Find "Customs & Import Settings" metabox
-3. Set Country of Origin and optional HS Code
+2. Open Product data > Inventory
+3. Set "Country of Origin (Customs Fees)" and, optionally, "HS/Tariff Code (Customs Fees)"
 4. Save the product
 
 For variable products:
@@ -177,7 +202,7 @@ Yes, through:
 == Screenshots ==
 
 1. Main settings page with rule configuration
-2. Quick preset templates for fast setup
+2. Rule editor with origin, destination, products and rate fields
 3. Product edit screen with origin country and HS code fields
 4. Cart page showing customs fee breakdown
 5. Checkout page with detailed fee information
@@ -224,15 +249,15 @@ Control how multiple rules interact:
 == Testing Scenarios ==
 
 = Test Case 1: Single Origin, Single Destination =
-1. Add products all from China
-2. Ship to United States
-3. Verify 25% tariff applies to all products
+1. Add a rule: origin China, destination United States, Percentage, rate 25
+2. Add products from China to the cart
+3. Ship to United States
+4. Verify a 25% fee applies to all products
 
 = Test Case 2: Mixed Origins =
-1. Add product from China (25% tariff)
-2. Add product from EU (8% duty)
-3. Add product from Canada (0% - USMCA)
-4. Verify each fee calculates separately
+1. Add rules to United States from China (25%), from an EU country (8%) and from Canada (0%)
+2. Add a product from each origin to the cart
+3. Verify each fee calculates separately
 
 = Test Case 3: Virtual Products =
 1. Add physical products to cart - fees apply

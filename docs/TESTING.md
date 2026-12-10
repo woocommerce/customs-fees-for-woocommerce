@@ -58,6 +58,8 @@ Configure test rules covering:
 - HS code-based fees
 - Combined criteria rules
 
+The plugin ships no rates. Create every rule you test with **Add New Rule**. The rates in this guide are test values, not real duty rates. Real rates come from official sources such as the [USITC Harmonized Tariff Schedule](https://hts.usitc.gov/), [USTR](https://ustr.gov/) and [CBP](https://www.cbp.gov/trade/basic-import-export), and the merchant is responsible for them.
+
 #### Test users
 
 - Admin user for configuration
@@ -88,7 +90,7 @@ Configure test rules covering:
 
 #### Test: Default product origin
 
-1. Navigate to WooCommerce > Settings > Tax > Customs Fees
+1. Go to Plugins and click Settings under Customs Fees for WooCommerce
 2. Set "Default Product Origin" to each option:
    - Use store location
    - Custom country (select China)
@@ -108,8 +110,8 @@ Configure test rules covering:
    - Fee Type: Percentage
    - Amount: 10
    - Match Type: All Products
-3. Save rule
-4. **Expected**: Rule appears in list as Active
+3. Click "Save" on the rule, then "Save changes"
+4. **Expected**: The rule is still in the list after a page reload
 
 #### Test: Rule priority
 
@@ -505,7 +507,7 @@ Using Debug Bar:
 - [ ] Plugin activates without errors
 - [ ] Settings save correctly
 - [ ] Rules create, edit, delete properly
-- [ ] Fees calculate accurately
+- [ ] Fees match the configured rules
 - [ ] Fees display in cart
 - [ ] Fees display in checkout
 - [ ] Fees appear in order emails
