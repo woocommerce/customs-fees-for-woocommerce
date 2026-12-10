@@ -207,4 +207,27 @@ class Templates_Ajax_Test extends \WP_Ajax_UnitTestCase {
 		$this->assertSame( $saved, $response['data']['rules'], 'The action did not send the saved rules.' );
 		$this->assertSame( array( 'Manual rule', 'Acme MX Duty' ), array_column( $saved, 'label' ), 'The template rule was not saved after the existing rule.' );
 	}
+
+	/**
+	 * @testdox The $action action replaces the saved rules with the posted filter template.
+	 *
+	 * @dataProvider apply_template_action_data
+	 *
+	 * @param string $action AJAX action name.
+	 */
+	public function test_apply_template_action_replaces_rules_with_posted_template( string $action ): void {
+		$this->add_acme_mx_template();
+		update_option( 'cfwc_rules', $this->saved_manual_rules() );
+		$_POST['template_id'] = 'acme_mx';
+		$_POST['append']      = 'false';
+
+		$response = json_decode( $this->action_response( $action ), true );
+		$saved    = get_option( 'cfwc_rules' );
+
+		$this->assertTrue( $response['success'], 'The action did not succeed.' );
+		$this->assertSame( 'All rules replaced with preset.', $response['data']['message'], 'The action did not send the replace message.' );
+		$this->assertSame( 1, $response['data']['added'], 'The action did not report one added rule.' );
+		$this->assertSame( $saved, $response['data']['rules'], 'The action did not send the saved rules.' );
+		$this->assertSame( array( 'Acme MX Duty' ), array_column( $saved, 'label' ), 'The saved rule was not replaced by the template rule.' );
+	}
 }

@@ -215,7 +215,10 @@ class Templates_Filter_Test extends \WC_Unit_Test_Case {
 	 */
 	public function test_apply_template_replaces_rules_with_filter_template(): void {
 		$this->add_third_party_template();
-		update_option( 'cfwc_rules', array( $this->manual_rule() ) );
+		$second_rule            = $this->manual_rule();
+		$second_rule['rule_id'] = 'manual_rule_2';
+		$second_rule['label']   = 'Second manual rule';
+		update_option( 'cfwc_rules', array( $this->manual_rule(), $second_rule ) );
 
 		$result = $this->sut->apply_template( 'acme_mx', false );
 
