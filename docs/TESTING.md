@@ -90,7 +90,7 @@ The plugin ships no rates. Create every rule you test with **Add New Rule**. The
 
 #### Test: Default product origin
 
-1. Navigate to WooCommerce > Settings > Tax > Customs Fees
+1. Go to Plugins and click Settings under Customs Fees for WooCommerce
 2. Set "Default Product Origin" to each option:
    - Use store location
    - Custom country (select China)
@@ -110,8 +110,8 @@ The plugin ships no rates. Create every rule you test with **Add New Rule**. The
    - Fee Type: Percentage
    - Amount: 10
    - Match Type: All Products
-3. Save rule
-4. **Expected**: Rule appears in list as Active
+3. Click "Save" on the rule, then "Save changes"
+4. **Expected**: The rule is still in the list after a page reload
 
 #### Test: Rule priority
 

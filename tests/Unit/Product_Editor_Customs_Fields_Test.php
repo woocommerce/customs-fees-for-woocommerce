@@ -120,7 +120,7 @@ class Product_Editor_Customs_Fields_Test extends \WC_Unit_Test_Case {
 		$html = $this->render_product_fields( $product->get_id() );
 
 		$this->assertStringContainsString( 'Harmonized System code for customs classification. Rules can match products by this code.', $html );
-		$this->assertStringNotContainsString( 'accurate', $html );
+		$this->assertStringNotContainsStringIgnoringCase( 'accurate', $html );
 	}
 
 	/**

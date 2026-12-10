@@ -85,6 +85,8 @@ Plugin calculates each fee separately and shows total
 
 If taxes are enabled in WooCommerce, the same screen is at WooCommerce > Settings > Tax > Customs & Import Fees.
 
+With taxes off, the screen shows a "Tax is disabled in WooCommerce!" notice. You can ignore it. Fees still work with taxes off.
+
 = Compatibility =
 
 * WordPress and WooCommerce: see the "Requires at least" and "WC requires at least" headers at the top of this file.
@@ -113,7 +115,7 @@ If taxes are enabled in WooCommerce, the same screen is at WooCommerce > Setting
 = First Time Setup =
 
 After activation:
-1. A setup notice appears. Click "Configure Rules" to open the settings.
+1. If a setup notice appears, click "Configure Rules" to open the settings.
 2. Add country of origin to your products (bulk edit supported).
 3. Add your fee rules with "Add New Rule". You set each rate, so check it against official sources.
 4. Test with a sample order.
@@ -157,7 +159,7 @@ The plugin includes no duty, tariff or tax rates. You add a rule for each fee yo
 5. Choose Percentage or Flat, enter the rate, and click "Save" on the rule.
 6. Click "Save changes".
 
-You are responsible for the rates. Look them up in official sources, such as the USITC Harmonized Tariff Schedule (https://hts.usitc.gov/), USTR (https://ustr.gov/) and CBP (https://www.cbp.gov/trade/basic-import-export), or the customs authority of the destination country. Review your rules when rates change.
+You are responsible for the rates. See "You Set the Rates" in the Description for the official sources. Review your rules when rates change.
 
 Developers can add rule templates through the `cfwc_preset_templates` filter. When a template is added, a preset loader appears on the settings screen.
 

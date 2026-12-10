@@ -68,6 +68,8 @@ Go to **Plugins** and click **Settings** under Customs Fees for WooCommerce. Set
 
 If taxes are enabled in WooCommerce, the same screen is at **WooCommerce > Settings > Tax > Customs & Import Fees**.
 
+With taxes off, the screen shows a "Tax is disabled in WooCommerce!" notice. You can ignore it. Fees still work with taxes off.
+
 ### 2. Create your first rule
 
 Click **Add New Rule** and fill in:
