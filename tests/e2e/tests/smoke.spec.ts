@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { watchAdminJsErrors } from '../utils/admin-js-errors';
 import { expectNoPhpErrors } from '../utils/php-errors';
 import { createRestClient } from '../utils/rest';
 import { ensureTaxesEnabled } from '../utils/provisioning';
@@ -42,9 +43,13 @@ test.describe( 'Smoke', () => {
 			await rest.dispose();
 		}
 
+		const expectNoAdminJsErrors = watchAdminJsErrors( page );
 		await page.goto( CUSTOMS_SETTINGS_PATH );
 		await expectNoPhpErrors( page );
 		await expect( page.locator( '.cfwc-add-rule' ) ).toBeVisible();
 		await expect( page.locator( '#cfwc_rules' ) ).toHaveCount( 1 );
+		// No built-in presets, so no preset loader without a third-party template.
+		await expect( page.locator( '.cfwc-preset-loader' ) ).toHaveCount( 0 );
+		expectNoAdminJsErrors();
 	} );
 } );
