@@ -1,6 +1,6 @@
 *** Customs Fees for WooCommerce Changelog ***
 
-2026-xx-xx - version 1.4.0
+2026-12-10 - version 1.4.0
 * Tweak - WooCommerce 11.4 Compatibility.
 * Tweak - WordPress 7.2 Compatibility.
 * Tweak - Remove the built-in rate presets (tariff, VAT and GST). Import rates change often, so a built-in preset can go out of date and charge the wrong fee. Existing rules are not changed.
