@@ -136,6 +136,63 @@ class CFWC_Legacy_Presets {
 	}
 
 	/**
+	 * Print the permanent notice on the settings screen.
+	 *
+	 * Not dismissible. The inline class keeps it where it is printed, in
+	 * the place of the old preset loader.
+	 *
+	 * @since 1.4.1
+	 */
+	public static function render_rates_notice() {
+		$links = array(
+			array( 'https://hts.usitc.gov/', __( 'USITC Harmonized Tariff Schedule', 'customs-fees-for-woocommerce' ) ),
+			array( 'https://ustr.gov/', __( 'USTR', 'customs-fees-for-woocommerce' ) ),
+			array( 'https://www.cbp.gov/trade', __( 'CBP', 'customs-fees-for-woocommerce' ) ),
+			array( self::get_duty_guide_url(), __( 'Duty-solutions guide', 'customs-fees-for-woocommerce' ) ),
+		);
+		?>
+		<div class="notice notice-info inline cfwc-rates-notice">
+			<p>
+				<?php esc_html_e( 'Tariffs and import taxes change often. Customs Fees applies only the rules you configure, and you are responsible for keeping them current.', 'customs-fees-for-woocommerce' ); ?>
+			</p>
+			<p>
+				<?php esc_html_e( 'Check current rates:', 'customs-fees-for-woocommerce' ); ?>
+				<?php
+				$link_html = array();
+				foreach ( $links as $link ) {
+					$link_html[] = '<a href="' . esc_url( $link[0] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $link[1] ) . '</a>';
+				}
+				echo wp_kses_post( implode( ' | ', $link_html ) );
+				?>
+			</p>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Rule ids that should carry the "From a removed preset" badge now.
+	 *
+	 * @since 1.4.1
+	 * @param mixed $rules Rules to check, or null for the stored cfwc_rules.
+	 * @return array<int,string>
+	 */
+	public static function get_legacy_rule_ids( $rules = null ) {
+		return array_map( 'strval', array_keys( self::get_live_matches( $rules ) ) );
+	}
+
+	/**
+	 * Badge markup for the rules table.
+	 *
+	 * @since 1.4.1
+	 * @return string
+	 */
+	public static function badge_html() {
+		return ' <span class="cfwc-legacy-preset-badge" title="' .
+			esc_attr__( 'This rule matches a rule from a preset that Customs Fees no longer ships. Its rate may be out of date.', 'customs-fees-for-woocommerce' ) .
+			'">' . esc_html__( 'From a removed preset', 'customs-fees-for-woocommerce' ) . '</span>';
+	}
+
+	/**
 	 * URL of the duty-solutions guide.
 	 *
 	 * @since 1.4.1
