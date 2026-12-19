@@ -225,6 +225,52 @@ class Legacy_Preset_Scan_Test extends \WC_Unit_Test_Case {
 	}
 
 	/**
+	 * Empty country fields fall back to the legacy keys; a decimal rate stored as text matches.
+	 */
+	public function test_legacy_country_keys_and_decimal_rates_match(): void {
+		$rules = array(
+			array(
+				'rule_id'        => 'legacy_to',
+				'from_country'   => 'DE',
+				'to_country'     => '',
+				'country'        => 'US',
+				'origin_country' => '',
+				'label'          => 'US-EU Tariff (Germany)',
+				'type'           => 'percentage',
+				'rate'           => 15,
+				'match_type'     => 'all',
+			),
+			array(
+				'rule_id'         => 'legacy_from',
+				'from_country'    => '',
+				'origin_country'  => 'CN',
+				'to_country'      => 'US',
+				'label'           => 'China Electric Vehicles (Section 301)',
+				'type'            => 'percentage',
+				'rate'            => '102.50',
+				'hs_code_pattern' => '8703.80*',
+				'match_type'      => 'hs_code',
+			),
+		);
+
+		$this->assertSame( array( 'legacy_to', 'legacy_from' ), array_keys( \CFWC_Legacy_Presets::find_matches( $rules ) ) );
+	}
+
+	/**
+	 * Requests after the scan never load the signature table.
+	 */
+	public function test_signature_table_is_not_loaded_after_the_scan(): void {
+		$this->scan();
+		$property = new \ReflectionProperty( \CFWC_Legacy_Presets::class, 'signatures' );
+		$property->setAccessible( true );
+		$property->setValue( null, null );
+
+		\Customs_Fees_WooCommerce::instance()->maybe_run_migrations();
+
+		$this->assertNull( $property->getValue() );
+	}
+
+	/**
 	 * HS patterns are split, trimmed and joined again; order still counts.
 	 */
 	public function test_hs_pattern_is_trimmed_but_not_reordered(): void {
