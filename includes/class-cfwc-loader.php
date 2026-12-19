@@ -131,6 +131,9 @@ class CFWC_Loader {
 		$templates = new CFWC_Templates();
 		$templates->init();
 
+		// Notice about rules that came from the removed presets (admin only).
+		CFWC_Legacy_Presets::init();
+
 		// Initialize admin if in admin.
 		if ( is_admin() ) {
 			$admin = new CFWC_Admin();

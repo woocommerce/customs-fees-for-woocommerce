@@ -39,11 +39,125 @@ class CFWC_Legacy_Presets {
 	const RESULT_OPTION = 'cfwc_legacy_preset_rules';
 
 	/**
+	 * Dismissal option of the one-time notice, written by the
+	 * cfwc_dismiss_settings_notice AJAX action with the key legacy_presets.
+	 *
+	 * @var string
+	 */
+	const DISMISSED_OPTION = 'cfwc_dismissed_legacy_presets_notice';
+
+	/**
+	 * Guide link used until the duty-solutions guide is published.
+	 *
+	 * @var string
+	 */
+	const DEFAULT_DUTY_GUIDE_URL = 'https://woocommerce.com/document/customs-fees/';
+
+	/**
 	 * Signature table keyed by signature_key(), loaded on first use.
 	 *
 	 * @var array<string,array<int,string>>|null
 	 */
 	private static $signatures = null;
+
+	/**
+	 * Register the admin hooks.
+	 *
+	 * @since 1.4.1
+	 */
+	public static function init() {
+		if ( is_admin() ) {
+			add_action( 'admin_notices', array( __CLASS__, 'maybe_show_notice' ) );
+		}
+	}
+
+	/**
+	 * Show the one-time notice about rules from removed presets.
+	 *
+	 * Checks, in this order: capability, dismissal, scan result. The count
+	 * is computed now, so edited or deleted rules no longer count.
+	 *
+	 * @since 1.4.1
+	 */
+	public static function maybe_show_notice() {
+		// phpcs:ignore WordPress.WP.Capabilities.Unknown -- manage_woocommerce is a standard WooCommerce capability.
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			return;
+		}
+
+		if ( get_option( self::DISMISSED_OPTION ) ) {
+			return;
+		}
+
+		$result = get_option( self::RESULT_OPTION );
+		if ( ! is_array( $result ) || ! empty( $result['error'] ) || ! empty( $result['fresh_install'] ) ) {
+			return;
+		}
+
+		$count = count( self::get_live_matches() );
+
+		if ( $count > 0 ) {
+			$message = sprintf(
+				/* translators: %d: number of rules. */
+				_n(
+					'Customs Fees no longer ships rate presets. %d of your rules appears to come from a preset we no longer maintain, so its rate may be out of date. Please review it.',
+					'Customs Fees no longer ships rate presets. %d of your rules appear to come from presets we no longer maintain, so their rates may be out of date. Please review them.',
+					$count,
+					'customs-fees-for-woocommerce'
+				),
+				$count
+			);
+		} else {
+			$message = __( 'Customs Fees no longer ships rate presets. Your rules are unchanged.', 'customs-fees-for-woocommerce' );
+		}
+
+		$rules_url = admin_url( 'admin.php?page=wc-settings&tab=tax&section=customs' );
+		?>
+		<div class="notice notice-warning is-dismissible cfwc-legacy-presets-notice" data-dismiss-key="legacy_presets">
+			<p>
+				<?php echo esc_html( $message ); ?>
+				<a href="<?php echo esc_url( $rules_url ); ?>"><?php esc_html_e( 'Open rules', 'customs-fees-for-woocommerce' ); ?></a>
+				|
+				<a href="<?php echo esc_url( self::get_duty_guide_url() ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Read the duty-solutions guide', 'customs-fees-for-woocommerce' ); ?></a>
+			</p>
+		</div>
+		<script>
+			jQuery( function ( $ ) {
+				$( document ).on( 'click', '.cfwc-legacy-presets-notice .notice-dismiss', function () {
+					$.post( ajaxurl, {
+						action: 'cfwc_dismiss_settings_notice',
+						dismiss_key: 'legacy_presets',
+						nonce: '<?php echo esc_js( wp_create_nonce( 'cfwc_dismiss_settings_notice' ) ); ?>'
+					} );
+				} );
+			} );
+		</script>
+		<?php
+	}
+
+	/**
+	 * URL of the duty-solutions guide.
+	 *
+	 * @since 1.4.1
+	 * @return string
+	 */
+	public static function get_duty_guide_url() {
+		/**
+		 * Filter the URL of the duty-solutions guide linked from the notices.
+		 *
+		 * @since 1.4.1
+		 * @param string $url Guide URL.
+		 */
+		$url = apply_filters( 'cfwc_duty_guide_url', self::DEFAULT_DUTY_GUIDE_URL );
+
+		if ( ! is_string( $url ) || '' === trim( $url ) ) {
+			return self::DEFAULT_DUTY_GUIDE_URL;
+		}
+
+		$url = esc_url_raw( trim( $url ) );
+
+		return '' === $url ? self::DEFAULT_DUTY_GUIDE_URL : $url;
+	}
 
 	/**
 	 * Run the scan once per site.

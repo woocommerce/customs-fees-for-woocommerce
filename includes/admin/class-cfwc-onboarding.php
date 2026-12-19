@@ -19,6 +19,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 class CFWC_Onboarding {
 
 	/**
+	 * Notice keys that cfwc_dismiss_settings_notice accepts.
+	 *
+	 * @since 1.4.1
+	 * @var array<int,string>
+	 */
+	const DISMISSIBLE_NOTICE_KEYS = array( 'setup_status', 'legacy_presets' );
+
+	/**
 	 * Constructor.
 	 *
 	 * @since 1.1.0
@@ -221,23 +229,29 @@ class CFWC_Onboarding {
 	/**
 	 * AJAX handler to dismiss settings page notices.
 	 *
+	 * Requires manage_woocommerce (since 1.4.1; manage_options before) and a
+	 * key from DISMISSIBLE_NOTICE_KEYS.
+	 *
 	 * @since 1.1.4
 	 */
 	public function ajax_dismiss_settings_notice() {
 		check_ajax_referer( 'cfwc_dismiss_settings_notice', 'nonce' );
 
-		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die();
+		// phpcs:ignore WordPress.WP.Capabilities.Unknown -- manage_woocommerce is a standard WooCommerce capability.
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			wp_die( -1, 403 );
 		}
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce already verified above.
 		$dismiss_key = isset( $_POST['dismiss_key'] ) ? sanitize_text_field( wp_unslash( $_POST['dismiss_key'] ) ) : '';
 
-		if ( ! empty( $dismiss_key ) ) {
-			// Save dismissal based on key.
-			$option_name = 'cfwc_dismissed_' . $dismiss_key . '_notice';
-			update_option( $option_name, true );
+		// Only the plugin's own notices can be dismissed, so a request cannot
+		// create arbitrary options.
+		if ( ! in_array( $dismiss_key, self::DISMISSIBLE_NOTICE_KEYS, true ) ) {
+			wp_die( -1, 400 );
 		}
+
+		update_option( 'cfwc_dismissed_' . $dismiss_key . '_notice', true );
 
 		wp_die();
 	}
