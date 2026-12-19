@@ -357,6 +357,10 @@ GNU General Public License for more details.
 
 ## Changelog
 
+### Version 1.4.1
+
+- Add - Stores that used the removed rate presets now see a one-time notice and a "From a removed preset" badge on matching rules, and the settings screen links to official tariff sources.
+
 ### Version 1.4.0
 
 - Tweak - WooCommerce 11.4 Compatibility.

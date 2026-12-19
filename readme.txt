@@ -237,6 +237,7 @@ Control how multiple rules interact:
 `cfwc_rules_for_country` - Filter rules for a specific country.
 `cfwc_all_rules` - Filter all available rules.
 `cfwc_preset_templates` - Filter preset templates.
+`cfwc_duty_guide_url` - Filter the duty-solutions guide URL linked from the settings screen and the removed-preset notice.
 
 **Configuration Filters:**
 `cfwc_include_shipping_in_calculation` - Include shipping in cart total calculations.
