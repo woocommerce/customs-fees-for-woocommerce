@@ -95,6 +95,7 @@ class CFWC_Loader {
 		require_once $plugin_dir . 'includes/class-cfwc-display.php';
 		require_once $plugin_dir . 'includes/class-cfwc-emails.php';
 		require_once $plugin_dir . 'includes/class-cfwc-templates.php';
+		require_once $plugin_dir . 'includes/class-cfwc-legacy-presets.php';
 
 		// Load admin classes if in admin.
 		if ( is_admin() ) {

@@ -1,0 +1,226 @@
+<?php
+/**
+ * Finds saved rules that look like they came from the removed presets.
+ *
+ * @package CustomsFeesForWooCommerce
+ * @since   1.4.1
+ */
+
+// Exit if accessed directly.
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * CFWC_Legacy_Presets class.
+ *
+ * Release 1.4.0 removed the built-in rate presets. A preset copied its rules
+ * into cfwc_rules with no origin marker, so this class compares each saved
+ * rule with the frozen signature table in includes/data/. It never changes a
+ * rule: it records matches in its own option, once per site, and answers
+ * whether a rule still matches when the admin screens render.
+ *
+ * @since 1.4.1
+ */
+class CFWC_Legacy_Presets {
+
+	/**
+	 * Flag option: the scan ran on this site. Written once with add_option().
+	 *
+	 * @var string
+	 */
+	const SCANNED_OPTION = 'cfwc_legacy_presets_scanned';
+
+	/**
+	 * Result option: scan date, plugin version and the matched rules.
+	 *
+	 * @var string
+	 */
+	const RESULT_OPTION = 'cfwc_legacy_preset_rules';
+
+	/**
+	 * Signature table keyed by signature_key(), loaded on first use.
+	 *
+	 * @var array<string,array<int,string>>|null
+	 */
+	private static $signatures = null;
+
+	/**
+	 * Run the scan once per site.
+	 *
+	 * Called from Customs_Fees_WooCommerce::maybe_run_migrations(). add_option()
+	 * with a constant value is atomic, so only the first request after the
+	 * upgrade scans, also under concurrent requests.
+	 *
+	 * @since 1.4.1
+	 * @param string|false $previous_version The cfwc_version stored before this request; false on a fresh install.
+	 */
+	public static function maybe_scan( $previous_version ) {
+		if ( ! add_option( self::SCANNED_OPTION, 1 ) ) {
+			return;
+		}
+
+		$result = array(
+			'scanned_at'    => time(),
+			'version'       => defined( 'CFWC_VERSION' ) ? CFWC_VERSION : '',
+			'fresh_install' => false === $previous_version,
+			'rules'         => array(),
+		);
+
+		try {
+			// A fresh install never had the presets, so there is nothing to find.
+			if ( ! $result['fresh_install'] ) {
+				$result['rules'] = self::find_matches( get_option( 'cfwc_rules', array() ) );
+			}
+		} catch ( Throwable $e ) {
+			$result['error'] = $e->getMessage();
+			if ( function_exists( 'wc_get_logger' ) ) {
+				wc_get_logger()->error(
+					'Legacy preset scan failed: ' . $e->getMessage(),
+					array( 'source' => 'customs-fees' )
+				);
+			}
+		}
+
+		update_option( self::RESULT_OPTION, $result, false );
+	}
+
+	/**
+	 * Find the rules whose signature is in the removed preset table.
+	 *
+	 * @since 1.4.1
+	 * @param mixed $rules Rules as stored in cfwc_rules.
+	 * @return array<string,array{presets:array<int,string>}> Matches keyed by rule_id.
+	 */
+	public static function find_matches( $rules ) {
+		$matches = array();
+		if ( ! is_array( $rules ) ) {
+			return $matches;
+		}
+
+		$signatures = self::get_signatures();
+		foreach ( $rules as $rule ) {
+			if ( ! is_array( $rule ) || empty( $rule['rule_id'] ) || ! is_scalar( $rule['rule_id'] ) ) {
+				continue;
+			}
+			$key = self::signature_key( $rule );
+			if ( isset( $signatures[ $key ] ) ) {
+				$matches[ (string) $rule['rule_id'] ] = array( 'presets' => $signatures[ $key ] );
+			}
+		}
+
+		return $matches;
+	}
+
+	/**
+	 * Matches from the scan that still exist and still match now.
+	 *
+	 * Re-checks the signature on every call, so an edited rule drops out
+	 * without any change to the save path.
+	 *
+	 * @since 1.4.1
+	 * @param mixed $rules Rules to check, or null for the stored cfwc_rules.
+	 * @return array<string,array{presets:array<int,string>}> Matches keyed by rule_id.
+	 */
+	public static function get_live_matches( $rules = null ) {
+		$result = get_option( self::RESULT_OPTION );
+		if ( ! is_array( $result ) || empty( $result['rules'] ) || ! is_array( $result['rules'] ) ) {
+			return array();
+		}
+
+		if ( null === $rules ) {
+			$rules = get_option( 'cfwc_rules', array() );
+		}
+
+		return array_intersect_key( self::find_matches( $rules ), $result['rules'] );
+	}
+
+	/**
+	 * Reduce a rule to the fields a preset fixed, normalized as the save path does.
+	 *
+	 * Used for the signature table and for stored rules, so both sides go
+	 * through the same code. Empty country fields fall back to the legacy keys,
+	 * as admin.js and the rules table read them.
+	 *
+	 * @since 1.4.1
+	 * @param mixed $rule A rule.
+	 * @return string The key, or '' when the value is not a rule.
+	 */
+	public static function signature_key( $rule ) {
+		if ( ! is_array( $rule ) ) {
+			return '';
+		}
+
+		$from = self::text( $rule, 'from_country' );
+		if ( '' === $from ) {
+			$from = self::text( $rule, 'origin_country' );
+		}
+		$to = self::text( $rule, 'to_country' );
+		if ( '' === $to ) {
+			$to = self::text( $rule, 'country' );
+		}
+
+		$type       = self::text( $rule, 'type' );
+		$match_type = self::text( $rule, 'match_type' );
+		$rate       = isset( $rule['rate'] ) && is_numeric( $rule['rate'] ) ? (float) $rule['rate'] : 0.0;
+
+		// The matcher splits the pattern on commas and trims each part.
+		$hs_parts = array_filter(
+			array_map( 'trim', explode( ',', self::text( $rule, 'hs_code_pattern' ) ) ),
+			'strlen'
+		);
+
+		return (string) wp_json_encode(
+			array(
+				$from,
+				$to,
+				self::text( $rule, 'label' ),
+				'' === $type ? 'percentage' : $type,
+				sprintf( '%.4F', $rate ),
+				implode( ',', $hs_parts ),
+				'' === $match_type ? 'all' : $match_type,
+			)
+		);
+	}
+
+	/**
+	 * The signature table, keyed by signature_key(), with the preset names.
+	 *
+	 * Loads includes/data/legacy-preset-signatures.php on first use only.
+	 *
+	 * @since 1.4.1
+	 * @return array<string,array<int,string>>
+	 */
+	public static function get_signatures() {
+		if ( null === self::$signatures ) {
+			self::$signatures = array();
+			$rows             = require __DIR__ . '/data/legacy-preset-signatures.php';
+			foreach ( (array) $rows as $row ) {
+				$key = self::signature_key( $row );
+				if ( ! isset( self::$signatures[ $key ] ) ) {
+					self::$signatures[ $key ] = array();
+				}
+				if ( ! in_array( $row['preset_name'], self::$signatures[ $key ], true ) ) {
+					self::$signatures[ $key ][] = $row['preset_name'];
+				}
+			}
+		}
+
+		return self::$signatures;
+	}
+
+	/**
+	 * Read a text field the way the settings save path stores it.
+	 *
+	 * @param array  $rule  A rule.
+	 * @param string $field Field name.
+	 * @return string
+	 */
+	private static function text( array $rule, $field ) {
+		if ( ! isset( $rule[ $field ] ) || ! is_scalar( $rule[ $field ] ) ) {
+			return '';
+		}
+
+		return wp_specialchars_decode( sanitize_text_field( (string) $rule[ $field ] ), ENT_QUOTES );
+	}
+}

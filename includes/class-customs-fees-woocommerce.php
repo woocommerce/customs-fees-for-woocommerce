@@ -163,6 +163,10 @@ final class Customs_Fees_WooCommerce {
 	 * @since 1.2.0
 	 */
 	public function maybe_run_migrations() {
+		// Read before the version bump below: false means this site never ran
+		// an earlier release, so it is a fresh install.
+		$previous_version = get_option( 'cfwc_version' );
+
 		// Migration: per-rule valuation fields (rule_id, valuation_method,
 		// base_includes) introduced for the per-rule valuation feature.
 		//
@@ -179,6 +183,12 @@ final class Customs_Fees_WooCommerce {
 				update_option( 'cfwc_rules', $rules );
 			}
 			delete_transient( 'cfwc_rules_cache' );
+		}
+
+		// Scan once for rules that came from the presets removed in 1.4.0.
+		// Read only: cfwc_rules is not changed, so the rules cache stays valid.
+		if ( class_exists( 'CFWC_Legacy_Presets' ) ) {
+			CFWC_Legacy_Presets::maybe_scan( $previous_version );
 		}
 
 		// Keep cfwc_version aligned with the running plugin so future
@@ -271,6 +281,9 @@ final class Customs_Fees_WooCommerce {
 		// Remove options.
 		delete_option( 'cfwc_rules' );
 		delete_option( 'cfwc_version' );
+		delete_option( 'cfwc_legacy_presets_scanned' );
+		delete_option( 'cfwc_legacy_preset_rules' );
+		delete_option( 'cfwc_dismissed_legacy_presets_notice' );
 
 		// Remove transients.
 		delete_transient( 'cfwc_rules_cache' );

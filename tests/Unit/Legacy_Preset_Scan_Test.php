@@ -1,0 +1,444 @@
+<?php
+/**
+ * Unit tests for the one-shot scan for rules that came from removed presets.
+ *
+ * Covers CUSFEES-43. Rules are added with the real 1.3.8 apply_template()
+ * (the vendored class) and, where a test needs the saved shape, sent through
+ * the settings save path, so both stored row shapes are exercised.
+ *
+ * @package Customs_Fees_For_WooCommerce
+ */
+
+declare( strict_types=1 );
+
+namespace WooCommerce\CustomsFees\Tests\Unit;
+
+require_once dirname( __DIR__ ) . '/fixtures/legacy/class-cfwc-legacy-templates-1-3-8.php';
+
+/**
+ * @covers \CFWC_Legacy_Presets
+ * @covers \Customs_Fees_WooCommerce::maybe_run_migrations
+ */
+class Legacy_Preset_Scan_Test extends \WC_Unit_Test_Case {
+
+	/**
+	 * Set up test fixtures.
+	 */
+	public function setUp(): void {
+		parent::setUp();
+		remove_all_filters( 'cfwc_preset_templates' );
+		delete_option( 'cfwc_rules' );
+		delete_option( \CFWC_Legacy_Presets::SCANNED_OPTION );
+		delete_option( \CFWC_Legacy_Presets::RESULT_OPTION );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+	}
+
+	/**
+	 * Tear down test fixtures.
+	 */
+	public function tearDown(): void {
+		remove_all_filters( 'cfwc_preset_templates' );
+		remove_all_filters( 'pre_option_cfwc_rules' );
+		delete_option( 'cfwc_rules' );
+		delete_option( \CFWC_Legacy_Presets::SCANNED_OPTION );
+		delete_option( \CFWC_Legacy_Presets::RESULT_OPTION );
+		unset( $_POST['cfwc_rules'] );
+		parent::tearDown();
+	}
+
+	/**
+	 * Add a removed preset with the 1.3.8 code path, as a merchant did.
+	 *
+	 * @param string $preset_id Preset id in the 1.3.8 catalogue.
+	 */
+	private function apply_legacy_preset( string $preset_id ): void {
+		$templates = new \CFWC_Legacy_Templates_1_3_8();
+		$this->assertIsArray( $templates->apply_template( $preset_id, true ) );
+	}
+
+	/**
+	 * Send the stored rules through the settings save path (the saved shape).
+	 *
+	 * @param array|null $rules Rules to post, or null for the stored rules.
+	 */
+	private function save_through_settings( ?array $rules = null ): void {
+		$_POST['cfwc_rules'] = wp_slash( wp_json_encode( null === $rules ? get_option( 'cfwc_rules', array() ) : $rules ) );
+		$method              = new \ReflectionMethod( \CFWC_Settings::class, 'save_rules' );
+		$method->setAccessible( true );
+		$method->invoke( new \CFWC_Settings() );
+		unset( $_POST['cfwc_rules'] );
+	}
+
+	/**
+	 * Run the scan as an upgraded store would.
+	 *
+	 * @return array The stored result.
+	 */
+	private function scan(): array {
+		\CFWC_Legacy_Presets::maybe_scan( '1.4.0' );
+		$result = get_option( \CFWC_Legacy_Presets::RESULT_OPTION );
+		$this->assertIsArray( $result );
+		return $result;
+	}
+
+	/**
+	 * Find the stored rule with a label.
+	 *
+	 * @param string $label Rule label.
+	 * @return array
+	 */
+	private function rule_by_label( string $label ): array {
+		foreach ( get_option( 'cfwc_rules', array() ) as $rule ) {
+			if ( $label === $rule['label'] ) {
+				return $rule;
+			}
+		}
+		$this->fail( "No rule labelled {$label}." );
+	}
+
+	/**
+	 * Replace one stored rule's fields.
+	 *
+	 * @param string $label  Label of the rule to change.
+	 * @param array  $fields Fields to set.
+	 */
+	private function edit_rule( string $label, array $fields ): void {
+		$rules = get_option( 'cfwc_rules', array() );
+		foreach ( $rules as $index => $rule ) {
+			if ( $label === $rule['label'] ) {
+				$rules[ $index ] = array_merge( $rule, $fields );
+			}
+		}
+		update_option( 'cfwc_rules', $rules );
+	}
+
+	/**
+	 * EU-27 added but never saved: 27 matches.
+	 */
+	public function test_eu27_import_shape_is_flagged_27_times(): void {
+		$this->apply_legacy_preset( 'eu_all_to_us' );
+
+		$result = $this->scan();
+
+		$this->assertCount( 27, $result['rules'] );
+		$this->assertSame( array( 'EU to US Import Tariffs (2025 Agreement)' ), reset( $result['rules'] )['presets'] );
+		$this->assertFalse( $result['fresh_install'] );
+		$this->assertSame( CFWC_VERSION, $result['version'] );
+		$this->assertIsInt( $result['scanned_at'] );
+	}
+
+	/**
+	 * EU-27 after a settings save (the saved shape): still 27 matches.
+	 */
+	public function test_eu27_saved_shape_is_flagged_27_times(): void {
+		$this->apply_legacy_preset( 'eu_all_to_us' );
+		$this->save_through_settings();
+
+		$this->assertCount( 27, $this->scan()['rules'] );
+	}
+
+	/**
+	 * Every one of the 87 rules matches in both shapes, legacy country keys included.
+	 */
+	public function test_every_preset_rule_matches_in_both_shapes(): void {
+		$templates = new \CFWC_Legacy_Templates_1_3_8();
+		foreach ( array_keys( $templates->get_templates() ) as $preset_id ) {
+			// Replace mode stores the rules as declared, legacy country keys included.
+			$this->assertIsArray( $templates->apply_template( $preset_id, false ) );
+			$raw_rules = get_option( 'cfwc_rules' );
+			$matches   = \CFWC_Legacy_Presets::find_matches( $raw_rules );
+			$this->assertCount( count( $raw_rules ), $matches, "Import shape of {$preset_id}." );
+
+			$this->save_through_settings();
+			$saved_rules = get_option( 'cfwc_rules' );
+			$this->assertCount( count( $saved_rules ), \CFWC_Legacy_Presets::find_matches( $saved_rules ), "Saved shape of {$preset_id}." );
+			delete_option( 'cfwc_rules' );
+		}
+	}
+
+	/**
+	 * A label with an ampersand matches in both shapes and when stored encoded.
+	 */
+	public function test_ampersand_label_matches_in_both_shapes(): void {
+		$this->apply_legacy_preset( 'china_to_us' );
+		$import_rule = $this->rule_by_label( 'China Toys & Games' );
+		$this->assertNotSame( '', \CFWC_Legacy_Presets::signature_key( $import_rule ) );
+		$this->assertArrayHasKey( $import_rule['rule_id'], \CFWC_Legacy_Presets::find_matches( array( $import_rule ) ) );
+
+		$this->save_through_settings();
+		$saved_rule = $this->rule_by_label( 'China Toys & Games' );
+		$this->assertArrayHasKey( $saved_rule['rule_id'], \CFWC_Legacy_Presets::find_matches( array( $saved_rule ) ) );
+
+		$encoded          = $saved_rule;
+		$encoded['label'] = 'China Toys &amp; Games';
+		$this->assertArrayHasKey( $encoded['rule_id'], \CFWC_Legacy_Presets::find_matches( array( $encoded ) ) );
+	}
+
+	/**
+	 * An edited label or rate is no longer a preset rule.
+	 */
+	public function test_edited_label_or_rate_is_not_flagged(): void {
+		$this->apply_legacy_preset( 'eu_all_to_us' );
+		$this->edit_rule( 'US-EU Tariff (Germany)', array( 'label' => 'Germany duty (checked 2026)' ) );
+		$this->edit_rule( 'US-EU Tariff (France)', array( 'rate' => 14.9 ) );
+		$this->save_through_settings();
+
+		$result = $this->scan();
+
+		$this->assertCount( 25, $result['rules'] );
+		$this->assertArrayNotHasKey( $this->rule_by_label( 'Germany duty (checked 2026)' )['rule_id'], $result['rules'] );
+		$this->assertArrayNotHasKey( $this->rule_by_label( 'US-EU Tariff (France)' )['rule_id'], $result['rules'] );
+	}
+
+	/**
+	 * A manual rule equal to a preset rule is flagged; the rate type does not matter.
+	 */
+	public function test_manual_rule_equal_to_a_preset_rule_is_flagged(): void {
+		$this->save_through_settings(
+			array(
+				array(
+					'label'        => 'US Tariff (Switzerland)',
+					'from_country' => 'CH',
+					'to_country'   => 'US',
+					'type'         => 'percentage',
+					'rate'         => '39',
+					'match_type'   => 'all',
+				),
+				array(
+					'label'        => 'Manual GB duty',
+					'from_country' => 'GB',
+					'to_country'   => 'US',
+					'type'         => 'percentage',
+					'rate'         => '12.5',
+					'match_type'   => 'all',
+				),
+			)
+		);
+
+		$result = $this->scan();
+
+		$this->assertCount( 1, $result['rules'] );
+		$presets = reset( $result['rules'] )['presets'];
+		sort( $presets );
+		// The same rule shipped in two presets.
+		$this->assertSame( array( 'Switzerland to US (39%)', 'US High Tariff Countries (30%+)' ), $presets );
+	}
+
+	/**
+	 * HS patterns are split, trimmed and joined again; order still counts.
+	 */
+	public function test_hs_pattern_is_trimmed_but_not_reordered(): void {
+		$this->apply_legacy_preset( 'china_to_us' );
+		$this->edit_rule( 'China Apparel (Section 301)', array( 'hs_code_pattern' => ' 61* , 62* ' ) );
+		$this->edit_rule( 'China Solar/Semiconductors (50%)', array( 'hs_code_pattern' => '8542*,8541*' ) );
+
+		$result = $this->scan();
+
+		$this->assertArrayHasKey( $this->rule_by_label( 'China Apparel (Section 301)' )['rule_id'], $result['rules'] );
+		$this->assertArrayNotHasKey( $this->rule_by_label( 'China Solar/Semiconductors (50%)' )['rule_id'], $result['rules'] );
+		$this->assertCount( 15, $result['rules'] );
+	}
+
+	/**
+	 * A rule from a third-party template is not flagged.
+	 */
+	public function test_third_party_template_rule_is_not_flagged(): void {
+		add_filter(
+			'cfwc_preset_templates',
+			static function ( $templates ) {
+				$templates['acme_mx'] = array(
+					'name'        => 'Acme Mexico Duty',
+					'description' => 'Third-party template.',
+					'rules'       => array(
+						array(
+							'country'        => 'MX',
+							'origin_country' => '',
+							'type'           => 'percentage',
+							'rate'           => 16,
+							'label'          => 'Acme MX Duty',
+						),
+					),
+				);
+				return $templates;
+			}
+		);
+		$this->assertIsArray( ( new \CFWC_Templates() )->apply_template( 'acme_mx', true ) );
+
+		$this->assertSame( array(), $this->scan()['rules'] );
+	}
+
+	/**
+	 * A store with no rules gets an empty result and no error.
+	 */
+	public function test_zero_rules_store_gets_an_empty_result(): void {
+		$result = $this->scan();
+
+		$this->assertSame( array(), $result['rules'] );
+		$this->assertFalse( $result['fresh_install'] );
+		$this->assertArrayNotHasKey( 'error', $result );
+	}
+
+	/**
+	 * A fresh install (no cfwc_version before this request) is recorded but not scanned.
+	 */
+	public function test_fresh_install_is_not_scanned(): void {
+		$this->apply_legacy_preset( 'us_general' );
+
+		\CFWC_Legacy_Presets::maybe_scan( false );
+		$result = get_option( \CFWC_Legacy_Presets::RESULT_OPTION );
+
+		$this->assertTrue( $result['fresh_install'] );
+		$this->assertSame( array(), $result['rules'] );
+		$this->assertSame( '1', (string) get_option( \CFWC_Legacy_Presets::SCANNED_OPTION ) );
+	}
+
+	/**
+	 * The second request does not scan again, even when the rules changed.
+	 */
+	public function test_second_run_does_not_rescan(): void {
+		$this->apply_legacy_preset( 'us_general' );
+		$first = $this->scan();
+
+		$this->apply_legacy_preset( 'eu_all_to_us' );
+		\CFWC_Legacy_Presets::maybe_scan( '1.4.0' );
+
+		$this->assertSame( $first, get_option( \CFWC_Legacy_Presets::RESULT_OPTION ) );
+		$this->assertCount( 1, $first['rules'] );
+	}
+
+	/**
+	 * The flag is written once with a constant value, and the result is not autoloaded.
+	 */
+	public function test_flag_and_result_storage(): void {
+		global $wpdb;
+
+		$this->scan();
+
+		$this->assertSame( '1', (string) get_option( \CFWC_Legacy_Presets::SCANNED_OPTION ) );
+		$autoload = $wpdb->get_var( $wpdb->prepare( "SELECT autoload FROM {$wpdb->options} WHERE option_name = %s", \CFWC_Legacy_Presets::RESULT_OPTION ) );
+		$this->assertContains( $autoload, array( 'no', 'off' ) );
+	}
+
+	/**
+	 * The scan only reads cfwc_rules and leaves the rules cache alone.
+	 */
+	public function test_scan_does_not_change_rules_or_cache(): void {
+		$this->apply_legacy_preset( 'eu_vat' );
+		$this->apply_legacy_preset( 'china_to_us' );
+		$before = maybe_serialize( get_option( 'cfwc_rules' ) );
+		set_transient( 'cfwc_rules_cache', array( 'sentinel' ), HOUR_IN_SECONDS );
+
+		$this->scan();
+
+		$this->assertSame( $before, maybe_serialize( get_option( 'cfwc_rules' ) ) );
+		$this->assertSame( array( 'sentinel' ), get_transient( 'cfwc_rules_cache' ) );
+	}
+
+	/**
+	 * A failing scan stores an error marker and never throws.
+	 */
+	public function test_scan_failure_stores_an_error_marker(): void {
+		add_filter(
+			'pre_option_cfwc_rules',
+			static function () {
+				throw new \RuntimeException( 'Simulated read failure' );
+			}
+		);
+
+		\CFWC_Legacy_Presets::maybe_scan( '1.4.0' );
+		remove_all_filters( 'pre_option_cfwc_rules' );
+		$result = get_option( \CFWC_Legacy_Presets::RESULT_OPTION );
+
+		$this->assertSame( 'Simulated read failure', $result['error'] );
+		$this->assertSame( array(), $result['rules'] );
+	}
+
+	/**
+	 * The migration runner scans once and passes the version from before this request.
+	 */
+	public function test_migration_runner_scans_upgraded_store(): void {
+		$this->apply_legacy_preset( 'us_general' );
+		update_option( 'cfwc_version', '1.4.0' );
+
+		\Customs_Fees_WooCommerce::instance()->maybe_run_migrations();
+		$result = get_option( \CFWC_Legacy_Presets::RESULT_OPTION );
+
+		$this->assertFalse( $result['fresh_install'] );
+		$this->assertCount( 1, $result['rules'] );
+		$this->assertSame( CFWC_VERSION, get_option( 'cfwc_version' ) );
+	}
+
+	/**
+	 * Without a stored cfwc_version the runner records a fresh install.
+	 */
+	public function test_migration_runner_records_fresh_install(): void {
+		delete_option( 'cfwc_version' );
+
+		\Customs_Fees_WooCommerce::instance()->maybe_run_migrations();
+
+		$this->assertTrue( get_option( \CFWC_Legacy_Presets::RESULT_OPTION )['fresh_install'] );
+	}
+
+	/**
+	 * Live matches drop rules edited or deleted after the scan.
+	 */
+	public function test_live_matches_recheck_the_signature(): void {
+		$this->apply_legacy_preset( 'uk_vat' );
+		$this->scan();
+		$this->assertCount( 2, \CFWC_Legacy_Presets::get_live_matches() );
+
+		$this->edit_rule( 'UK VAT (Import)', array( 'rate' => 21 ) );
+		$this->assertCount( 1, \CFWC_Legacy_Presets::get_live_matches() );
+
+		update_option( 'cfwc_rules', array() );
+		$this->assertSame( array(), \CFWC_Legacy_Presets::get_live_matches() );
+	}
+
+	/**
+	 * A rule added after the scan is never a live match, even when it matches.
+	 */
+	public function test_rule_added_after_scan_is_not_a_live_match(): void {
+		$this->scan();
+		$this->apply_legacy_preset( 'us_general' );
+
+		$this->assertSame( array(), \CFWC_Legacy_Presets::get_live_matches() );
+	}
+
+	/**
+	 * Uninstall removes the new options.
+	 */
+	public function test_uninstall_removes_the_new_options(): void {
+		$this->scan();
+		update_option( 'cfwc_dismissed_legacy_presets_notice', true );
+
+		\Customs_Fees_WooCommerce::uninstall();
+
+		$this->assertFalse( get_option( \CFWC_Legacy_Presets::SCANNED_OPTION ) );
+		$this->assertFalse( get_option( \CFWC_Legacy_Presets::RESULT_OPTION ) );
+		$this->assertFalse( get_option( 'cfwc_dismissed_legacy_presets_notice' ) );
+	}
+
+	/**
+	 * Multisite: each site has its own flag and result.
+	 */
+	public function test_scan_is_per_site_on_multisite(): void {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Runs with WP_MULTISITE=1.' );
+		}
+
+		$this->apply_legacy_preset( 'eu_all_to_us' );
+		$this->scan();
+
+		$blog_id = self::factory()->blog->create();
+		switch_to_blog( $blog_id );
+		try {
+			$this->assertFalse( get_option( \CFWC_Legacy_Presets::SCANNED_OPTION ) );
+			\CFWC_Legacy_Presets::maybe_scan( '1.4.0' );
+			$this->assertSame( array(), get_option( \CFWC_Legacy_Presets::RESULT_OPTION )['rules'] );
+		} finally {
+			restore_current_blog();
+		}
+
+		$this->assertCount( 27, get_option( \CFWC_Legacy_Presets::RESULT_OPTION )['rules'] );
+	}
+}
