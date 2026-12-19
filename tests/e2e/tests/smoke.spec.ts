@@ -50,6 +50,23 @@ test.describe( 'Smoke', () => {
 		await expect( page.locator( '#cfwc_rules' ) ).toHaveCount( 1 );
 		// No built-in presets, so no preset loader without a third-party template.
 		await expect( page.locator( '.cfwc-preset-loader' ) ).toHaveCount( 0 );
+		// The permanent rates notice takes the preset loader's place: one
+		// notice, not dismissible, with the official sources and the guide.
+		// Located by link targets, so the check survives locale changes.
+		const ratesNotice = page.locator( '.cfwc-rates-notice' );
+		await expect( ratesNotice ).toHaveCount( 1 );
+		await expect( ratesNotice ).toBeVisible();
+		await expect( ratesNotice.locator( '.notice-dismiss' ) ).toHaveCount( 0 );
+		for ( const href of [
+			'https://hts.usitc.gov/',
+			'https://ustr.gov/',
+			'https://www.cbp.gov/trade',
+		] ) {
+			await expect(
+				ratesNotice.locator( `a[href="${ href }"]` )
+			).toHaveCount( 1 );
+		}
+		await expect( ratesNotice.locator( 'a' ) ).toHaveCount( 4 );
 		expectNoAdminJsErrors();
 	} );
 } );
