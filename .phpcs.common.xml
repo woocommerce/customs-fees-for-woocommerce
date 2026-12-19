@@ -11,6 +11,8 @@
 	<exclude-pattern>assets/</exclude-pattern>
 	<exclude-pattern>node_modules/</exclude-pattern>
 	<exclude-pattern>dist/</exclude-pattern>
+	<!-- Frozen copies of released code, kept byte for byte. -->
+	<exclude-pattern>tests/fixtures/</exclude-pattern>
 
 	<!-- Show progress + source codes; colors; PHP only. -->
 	<arg value="ps"/>
