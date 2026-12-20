@@ -98,6 +98,24 @@ class Dismiss_Notice_Ajax_Test extends \WP_Ajax_UnitTestCase {
 	}
 
 	/**
+	 * A request without a valid nonce writes nothing.
+	 */
+	public function test_invalid_nonce_is_rejected(): void {
+		$this->_setRole( 'shop_manager' );
+		$_POST['nonce']       = 'invalid';
+		$_REQUEST['nonce']    = 'invalid';
+		$_POST['dismiss_key'] = 'legacy_presets';
+
+		try {
+			$this->_handleAjax( 'cfwc_dismiss_settings_notice' );
+		} catch ( \WPAjaxDieStopException $e ) {
+			unset( $e );
+		}
+
+		$this->assertFalse( get_option( 'cfwc_dismissed_legacy_presets_notice' ) );
+	}
+
+	/**
 	 * Users without manage_woocommerce cannot dismiss.
 	 */
 	public function test_user_without_manage_woocommerce_is_rejected(): void {

@@ -451,6 +451,53 @@ class Legacy_Preset_Scan_Test extends \WC_Unit_Test_Case {
 	}
 
 	/**
+	 * On a store with matches, a matching rule added after the scan gets no badge.
+	 */
+	public function test_rule_added_after_scan_with_matches_is_not_a_live_match(): void {
+		$this->apply_legacy_preset( 'eu_all_to_us' );
+		$this->scan();
+		$this->apply_legacy_preset( 'us_general' );
+		$added_id = $this->rule_by_label( 'US Tariff (General)' )['rule_id'];
+
+		$this->assertCount( 27, \CFWC_Legacy_Presets::get_live_matches() );
+		$this->assertArrayNotHasKey( $added_id, \CFWC_Legacy_Presets::get_live_matches() );
+		$this->assertNotContains( $added_id, \CFWC_Legacy_Presets::get_legacy_rule_ids( get_option( 'cfwc_rules' ) ) );
+	}
+
+	/**
+	 * Signature fields, each with a changed value.
+	 *
+	 * @return array<string,array{0:array<string,string>}>
+	 */
+	public function changed_signature_field_data(): array {
+		return array(
+			'from country' => array( array( 'from_country' => 'VN' ) ),
+			'to country'   => array( array( 'to_country' => 'CA' ) ),
+			'type'         => array( array( 'type' => 'fixed' ) ),
+			'HS pattern'   => array( array( 'hs_code_pattern' => '61*' ) ),
+			'match type'   => array( array( 'match_type' => 'all' ) ),
+		);
+	}
+
+	/**
+	 * A preset rule with any one signature field changed is not flagged.
+	 *
+	 * @dataProvider changed_signature_field_data
+	 *
+	 * @param array<string,string> $fields Fields to change on the rule.
+	 */
+	public function test_rule_with_a_changed_signature_field_is_not_flagged( array $fields ): void {
+		$this->apply_legacy_preset( 'china_to_us' );
+		$this->save_through_settings();
+		$this->edit_rule( 'China Apparel (Section 301)', $fields );
+
+		$result = $this->scan();
+
+		$this->assertCount( 15, $result['rules'] );
+		$this->assertArrayNotHasKey( $this->rule_by_label( 'China Apparel (Section 301)' )['rule_id'], $result['rules'] );
+	}
+
+	/**
 	 * Uninstall removes the new options.
 	 */
 	public function test_uninstall_removes_the_new_options(): void {

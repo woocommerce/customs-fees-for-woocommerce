@@ -240,5 +240,14 @@ class Legacy_Preset_Notice_Test extends \WC_Unit_Test_Case {
 		remove_all_filters( 'cfwc_duty_guide_url' );
 		add_filter( 'cfwc_duty_guide_url', '__return_empty_string' );
 		$this->assertSame( 'https://woocommerce.com/document/customs-fees/', \CFWC_Legacy_Presets::get_duty_guide_url() );
+
+		remove_all_filters( 'cfwc_duty_guide_url' );
+		add_filter(
+			'cfwc_duty_guide_url',
+			static function () {
+				return 'javascript:alert(1)';
+			}
+		);
+		$this->assertSame( 'https://woocommerce.com/document/customs-fees/', \CFWC_Legacy_Presets::get_duty_guide_url() );
 	}
 }
