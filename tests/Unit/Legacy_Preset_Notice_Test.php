@@ -130,6 +130,41 @@ class Legacy_Preset_Notice_Test extends \WC_Unit_Test_Case {
 	}
 
 	/**
+	 * When the scan found matches but none still match, no notice shows:
+	 * "Your rules are unchanged" would be false.
+	 */
+	public function test_no_notice_when_all_matched_rules_were_edited_or_deleted(): void {
+		$this->upgraded_store_with( 'uk_vat' );
+		$rules             = get_option( 'cfwc_rules' );
+		$rules[0]['label'] = 'UK VAT (checked)';
+		unset( $rules[1] );
+		update_option( 'cfwc_rules', array_values( $rules ) );
+
+		$this->assertSame( '', $this->notice_html() );
+
+		update_option( 'cfwc_rules', array() );
+		$this->assertSame( '', $this->notice_html() );
+	}
+
+	/**
+	 * The cached live matches follow a change to cfwc_rules in the same request.
+	 */
+	public function test_live_matches_follow_a_save_in_the_same_request(): void {
+		$this->upgraded_store_with( 'uk_vat' );
+		$this->assertCount( 2, \CFWC_Legacy_Presets::get_live_matches() );
+
+		$rules            = get_option( 'cfwc_rules' );
+		$rules[0]['rate'] = 21;
+		update_option( 'cfwc_rules', $rules );
+		$this->assertCount( 1, \CFWC_Legacy_Presets::get_live_matches() );
+
+		delete_option( 'cfwc_rules' );
+		add_option( 'cfwc_rules', array( $rules[1] ) );
+		$this->assertCount( 1, \CFWC_Legacy_Presets::get_live_matches() );
+		$this->assertCount( 0, \CFWC_Legacy_Presets::get_live_matches( array() ), 'Explicit rules are not cached.' );
+	}
+
+	/**
 	 * A shop manager sees the notice; a user without manage_woocommerce does not.
 	 */
 	public function test_only_users_who_manage_woocommerce_see_it(): void {

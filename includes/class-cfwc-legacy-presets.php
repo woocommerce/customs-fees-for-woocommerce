@@ -61,21 +61,47 @@ class CFWC_Legacy_Presets {
 	private static $signatures = null;
 
 	/**
-	 * Register the admin hooks.
+	 * Live matches for the stored rules, cached for the request.
+	 *
+	 * @var array<string,array{presets:array<int,string>}>|null
+	 */
+	private static $live_matches = null;
+
+	/**
+	 * Register the hooks.
 	 *
 	 * @since 1.4.1
 	 */
 	public static function init() {
+		// A change to the rules or the scan result in this request drops the cached live matches.
+		foreach ( array( 'cfwc_rules', self::RESULT_OPTION ) as $option ) {
+			add_action( 'add_option_' . $option, array( __CLASS__, 'clear_live_matches_cache' ) );
+			add_action( 'update_option_' . $option, array( __CLASS__, 'clear_live_matches_cache' ) );
+			add_action( 'delete_option_' . $option, array( __CLASS__, 'clear_live_matches_cache' ) );
+		}
+
 		if ( is_admin() ) {
 			add_action( 'admin_notices', array( __CLASS__, 'maybe_show_notice' ) );
 		}
 	}
 
 	/**
+	 * Forget the live matches cached for this request.
+	 *
+	 * @since 1.4.1
+	 */
+	public static function clear_live_matches_cache() {
+		self::$live_matches = null;
+	}
+
+	/**
 	 * Show the one-time notice about rules from removed presets.
 	 *
 	 * Checks, in this order: capability, dismissal, scan result. The count
-	 * is computed now, so edited or deleted rules no longer count.
+	 * is computed now, so edited or deleted rules no longer count. The short
+	 * text shows only when the scan found no match; when it found matches
+	 * and none still match, the merchant already changed them and there is
+	 * no notice.
 	 *
 	 * @since 1.4.1
 	 */
@@ -107,8 +133,10 @@ class CFWC_Legacy_Presets {
 				),
 				$count
 			);
-		} else {
+		} elseif ( empty( $result['rules'] ) ) {
 			$message = __( 'Customs Fees no longer ships rate presets. Your rules are unchanged.', 'customs-fees-for-woocommerce' );
+		} else {
+			return;
 		}
 
 		$rules_url = admin_url( 'admin.php?page=wc-settings&tab=tax&section=customs' );
@@ -299,11 +327,15 @@ class CFWC_Legacy_Presets {
 			return array();
 		}
 
-		if ( null === $rules ) {
-			$rules = get_option( 'cfwc_rules', array() );
+		if ( null !== $rules ) {
+			return array_intersect_key( self::find_matches( $rules ), $result['rules'] );
 		}
 
-		return array_intersect_key( self::find_matches( $rules ), $result['rules'] );
+		if ( null === self::$live_matches ) {
+			self::$live_matches = array_intersect_key( self::find_matches( get_option( 'cfwc_rules', array() ) ), $result['rules'] );
+		}
+
+		return self::$live_matches;
 	}
 
 	/**
