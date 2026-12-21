@@ -545,6 +545,29 @@ class Legacy_Preset_Scan_Test extends \WC_Unit_Test_Case {
 	}
 
 	/**
+	 * A 1.0.0 to 1.1.9 store with no stored version (a network-activated subsite):
+	 * the runner gives the rules their ids first, then the scan flags all of them.
+	 */
+	public function test_runner_flags_release_119_rules_without_a_stored_version(): void {
+		// 1.1.9 stored the China to US rules as declared: the 1.2.1 rules without the per-rule valuation fields.
+		$rules = array();
+		foreach ( ( new \CFWC_Legacy_Templates_1_2_1() )->get_templates()['china_to_us']['rules'] as $rule ) {
+			unset( $rule['rule_id'], $rule['valuation_method'], $rule['base_includes'] );
+			$rules[] = $rule;
+		}
+		update_option( 'cfwc_rules', $rules );
+		delete_option( 'cfwc_version' );
+		delete_option( 'cfwc_rules_migrated_perrule_valuation' );
+
+		\Customs_Fees_WooCommerce::instance()->maybe_run_migrations();
+		$result = get_option( \CFWC_Legacy_Presets::RESULT_OPTION );
+
+		$this->assertFalse( $result['fresh_install'] );
+		$this->assertCount( 15, $result['rules'] );
+		$this->assertFalse( get_option( \CFWC_Legacy_Presets::DISMISSED_OPTION ) );
+	}
+
+	/**
 	 * Live matches drop rules edited or deleted after the scan.
 	 */
 	public function test_live_matches_recheck_the_signature(): void {
