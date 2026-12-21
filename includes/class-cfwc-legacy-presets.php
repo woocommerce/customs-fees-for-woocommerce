@@ -89,6 +89,8 @@ class CFWC_Legacy_Presets {
 	/**
 	 * Forget the live matches cached for this request.
 	 *
+	 * @internal
+	 *
 	 * @since 1.4.1
 	 */
 	public static function clear_live_matches_cache() {
@@ -103,6 +105,8 @@ class CFWC_Legacy_Presets {
 	 * text shows only when the scan found no match; when it found matches
 	 * and none still match, the merchant already changed them and there is
 	 * no notice.
+	 *
+	 * @internal
 	 *
 	 * @since 1.4.1
 	 */
@@ -297,6 +301,8 @@ class CFWC_Legacy_Presets {
 	/**
 	 * Find the rules whose signature is in the removed preset table.
 	 *
+	 * @internal
+	 *
 	 * @since 1.4.1
 	 * @param mixed $rules Rules as stored in cfwc_rules.
 	 * @return array<string,array{presets:array<int,string>}> Matches keyed by rule_id.
@@ -327,6 +333,8 @@ class CFWC_Legacy_Presets {
 	 * Re-checks the signature on every call, so an edited rule drops out
 	 * without any change to the save path.
 	 *
+	 * @internal
+	 *
 	 * @since 1.4.1
 	 * @param mixed $rules Rules to check, or null for the stored cfwc_rules.
 	 * @return array<string,array{presets:array<int,string>}> Matches keyed by rule_id.
@@ -354,6 +362,8 @@ class CFWC_Legacy_Presets {
 	 * Used for the signature table and for stored rules, so both sides go
 	 * through the same code. Empty country fields fall back to the legacy keys,
 	 * as admin.js and the rules table read them.
+	 *
+	 * @internal
 	 *
 	 * @since 1.4.1
 	 * @param mixed $rule A rule.
@@ -404,7 +414,7 @@ class CFWC_Legacy_Presets {
 	 * @since 1.4.1
 	 * @return array<string,array<int,string>>
 	 */
-	public static function get_signatures() {
+	private static function get_signatures() {
 		if ( null === self::$signatures ) {
 			self::$signatures = array();
 			$rows             = require __DIR__ . '/data/legacy-preset-signatures.php';
