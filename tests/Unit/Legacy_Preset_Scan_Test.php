@@ -2,8 +2,8 @@
 /**
  * Unit tests for the one-shot scan for rules that came from removed presets.
  *
- * Covers CUSFEES-43. Rules are added with the real 1.3.8 apply_template()
- * (the vendored class) and, where a test needs the saved shape, sent through
+ * Covers CUSFEES-43. Rules are added with the real 1.3.8 or 1.2.1
+ * apply_template() (the vendored classes) and, where a test needs the saved shape, sent through
  * the settings save path, so both stored row shapes are exercised.
  *
  * @package Customs_Fees_For_WooCommerce
@@ -14,6 +14,7 @@ declare( strict_types=1 );
 namespace WooCommerce\CustomsFees\Tests\Unit;
 
 require_once dirname( __DIR__ ) . '/fixtures/legacy/class-cfwc-legacy-templates-1-3-8.php';
+require_once dirname( __DIR__ ) . '/fixtures/legacy/class-cfwc-legacy-templates-1-2-1.php';
 
 /**
  * @covers \CFWC_Legacy_Presets
@@ -148,6 +149,40 @@ class Legacy_Preset_Scan_Test extends \WC_Unit_Test_Case {
 			$raw_rules = get_option( 'cfwc_rules' );
 			$matches   = \CFWC_Legacy_Presets::find_matches( $raw_rules );
 			$this->assertCount( count( $raw_rules ), $matches, "Import shape of {$preset_id}." );
+
+			$this->save_through_settings();
+			$saved_rules = get_option( 'cfwc_rules' );
+			$this->assertCount( count( $saved_rules ), \CFWC_Legacy_Presets::find_matches( $saved_rules ), "Saved shape of {$preset_id}." );
+			delete_option( 'cfwc_rules' );
+		}
+	}
+
+	/**
+	 * The 1.2.1 China preset, added with the 1.2.1 code: all 15 rules match on the first scan.
+	 */
+	public function test_release_121_china_preset_is_fully_flagged(): void {
+		$templates = new \CFWC_Legacy_Templates_1_2_1();
+		$this->assertIsArray( $templates->apply_template( 'china_to_us', true ) );
+		$this->assertCount( 15, get_option( 'cfwc_rules' ) );
+
+		$result = $this->scan();
+
+		$this->assertCount( 15, $result['rules'] );
+		$this->assertSame(
+			array( 'China to US Import Tariffs (2025)' ),
+			$result['rules'][ $this->rule_by_label( 'China Apparel (Section 301 + Fentanyl)' )['rule_id'] ]['presets']
+		);
+	}
+
+	/**
+	 * Every rule of the 1.2.1 presets matches in both shapes.
+	 */
+	public function test_every_release_121_preset_rule_matches_in_both_shapes(): void {
+		$templates = new \CFWC_Legacy_Templates_1_2_1();
+		foreach ( array_keys( $templates->get_templates() ) as $preset_id ) {
+			$this->assertIsArray( $templates->apply_template( $preset_id, false ) );
+			$raw_rules = get_option( 'cfwc_rules' );
+			$this->assertCount( count( $raw_rules ), \CFWC_Legacy_Presets::find_matches( $raw_rules ), "Import shape of {$preset_id}." );
 
 			$this->save_through_settings();
 			$saved_rules = get_option( 'cfwc_rules' );

@@ -4,7 +4,7 @@
  *
  * Covers CUSFEES-43: includes/data/legacy-preset-signatures.php must be the
  * exact output of tests/bin/generate-legacy-preset-signatures.php for the
- * 1.3.8 preset class vendored under tests/fixtures/legacy/.
+ * 1.3.8 and 1.2.1 preset classes vendored under tests/fixtures/legacy/.
  *
  * @package Customs_Fees_For_WooCommerce
  */
@@ -37,24 +37,66 @@ class Legacy_Preset_Signatures_Test extends \WC_Unit_Test_Case {
 	}
 
 	/**
-	 * Rows built from the vendored 1.3.8 class.
+	 * Rows built from the vendored classes.
 	 *
 	 * @return array<int,array<string,mixed>>
 	 */
 	private function rows_from_fixture(): array {
+		return \CFWC_Legacy_Preset_Signature_Generator::build_all_rows( $this->root );
+	}
+
+	/**
+	 * Rows built from the vendored class of one release.
+	 *
+	 * @param string $release A key of the generator's FIXTURES.
+	 * @return array<int,array<string,mixed>>
+	 */
+	private function rows_of_release( string $release ): array {
 		return \CFWC_Legacy_Preset_Signature_Generator::build_rows(
-			\CFWC_Legacy_Preset_Signature_Generator::load_templates( $this->root )
+			\CFWC_Legacy_Preset_Signature_Generator::load_templates( $this->root, $release )
 		);
 	}
 
 	/**
-	 * The fixture still holds the catalogue the issue names: 27 presets, 87 rules.
+	 * Signature keys of rows.
+	 *
+	 * @param array<int,array<string,mixed>> $rows Signature rows.
+	 * @return array<int,string>
 	 */
-	public function test_fixture_holds_27_presets_and_87_rules(): void {
-		$rows = $this->rows_from_fixture();
+	private function keys( array $rows ): array {
+		return array_values( array_unique( array_map( array( \CFWC_Legacy_Presets::class, 'signature_key' ), $rows ) ) );
+	}
 
-		$this->assertCount( 87, $rows );
-		$this->assertCount( 27, array_unique( array_column( $rows, 'preset' ) ) );
+	/**
+	 * The fixtures hold the catalogues as released: 27 presets each, 87 rules in 1.3.8, 86 in 1.2.1.
+	 */
+	public function test_fixtures_hold_the_released_catalogues(): void {
+		$rows_138 = $this->rows_of_release( '1.3.8' );
+		$this->assertCount( 87, $rows_138 );
+		$this->assertCount( 27, array_unique( array_column( $rows_138, 'preset' ) ) );
+
+		$rows_121 = $this->rows_of_release( '1.2.1' );
+		$this->assertCount( 86, $rows_121 );
+		$this->assertCount( 27, array_unique( array_column( $rows_121, 'preset' ) ) );
+	}
+
+	/**
+	 * 1.2.1 adds the 12 China to US rules that 1.3.0 replaced, and nothing else.
+	 */
+	public function test_release_121_adds_twelve_china_rules(): void {
+		$rows_121 = $this->rows_of_release( '1.2.1' );
+		$added    = array_diff( $this->keys( $rows_121 ), $this->keys( $this->rows_of_release( '1.3.8' ) ) );
+
+		$this->assertCount( 12, $added );
+		foreach ( $rows_121 as $row ) {
+			if ( in_array( \CFWC_Legacy_Presets::signature_key( $row ), $added, true ) ) {
+				$this->assertSame( 'china_to_us', $row['preset'] );
+			}
+		}
+
+		// The table holds every signature of both releases.
+		$this->assertSame( array(), array_diff( $this->keys( $rows_121 ), $this->keys( $this->rows_from_fixture() ) ) );
+		$this->assertCount( 87 + 15, $this->rows_from_fixture(), 'The 15 China rows of 1.2.1 carry another preset name, so none is a repeated row.' );
 	}
 
 	/**
@@ -81,7 +123,7 @@ class Legacy_Preset_Signatures_Test extends \WC_Unit_Test_Case {
 	}
 
 	/**
-	 * Spot checks: the EU-27 preset and a legacy-shape EU VAT rule.
+	 * Spot checks: the EU-27 preset, a legacy-shape EU VAT rule and a 1.2.1 China rule.
 	 */
 	public function test_known_rows_are_present(): void {
 		$rows = include $this->root . '/' . \CFWC_Legacy_Preset_Signature_Generator::TARGET;
@@ -105,6 +147,21 @@ class Legacy_Preset_Signatures_Test extends \WC_Unit_Test_Case {
 				'rate'            => 20.0,
 				'hs_code_pattern' => '',
 				'match_type'      => '',
+			),
+			$rows
+		);
+
+		$this->assertContains(
+			array(
+				'preset'          => 'china_to_us',
+				'preset_name'     => 'China to US Import Tariffs (2025)',
+				'from_country'    => 'CN',
+				'to_country'      => 'US',
+				'label'           => 'China Apparel (Section 301 + Fentanyl)',
+				'type'            => 'percentage',
+				'rate'            => 69.0,
+				'hs_code_pattern' => '61*,62*',
+				'match_type'      => 'hs_code',
 			),
 			$rows
 		);
