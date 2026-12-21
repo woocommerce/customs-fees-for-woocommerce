@@ -34,6 +34,10 @@ class Dismiss_Notice_Ajax_Test extends \WP_Ajax_UnitTestCase {
 		$onboarding    = ( new \ReflectionClass( \CFWC_Onboarding::class ) )->newInstanceWithoutConstructor();
 		$this->handler = array( $onboarding, 'ajax_dismiss_settings_notice' );
 		add_action( 'wp_ajax_cfwc_dismiss_settings_notice', $this->handler );
+		// The bootstrap runs the migrations on a fresh install, and that scan marks the notice dismissed.
+		foreach ( array( 'legacy_presets', 'setup_status', 'anything_else' ) as $key ) {
+			delete_option( 'cfwc_dismissed_' . $key . '_notice' );
+		}
 	}
 
 	/**

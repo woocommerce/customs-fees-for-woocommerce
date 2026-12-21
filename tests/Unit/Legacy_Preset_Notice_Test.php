@@ -130,6 +130,41 @@ class Legacy_Preset_Notice_Test extends \WC_Unit_Test_Case {
 	}
 
 	/**
+	 * Fresh install and failed scan: the notice check returns before it reads the result option.
+	 */
+	public function test_no_result_read_when_the_notice_can_never_show(): void {
+		$reads = 0;
+		add_filter(
+			'pre_option_' . \CFWC_Legacy_Presets::RESULT_OPTION,
+			static function ( $value ) use ( &$reads ) {
+				++$reads;
+				return $value;
+			}
+		);
+
+		\CFWC_Legacy_Presets::maybe_scan( false );
+		$reads = 0;
+		$this->assertSame( '', $this->notice_html() );
+		$this->assertSame( 0, $reads, 'Fresh install.' );
+
+		delete_option( \CFWC_Legacy_Presets::SCANNED_OPTION );
+		delete_option( 'cfwc_dismissed_legacy_presets_notice' );
+		add_filter(
+			'pre_option_cfwc_rules',
+			static function () {
+				throw new \RuntimeException( 'Simulated read failure' );
+			}
+		);
+		\CFWC_Legacy_Presets::maybe_scan( '1.4.0' );
+		remove_all_filters( 'pre_option_cfwc_rules' );
+		$reads = 0;
+		$this->assertSame( '', $this->notice_html() );
+		$this->assertSame( 0, $reads, 'Failed scan.' );
+
+		remove_all_filters( 'pre_option_' . \CFWC_Legacy_Presets::RESULT_OPTION );
+	}
+
+	/**
 	 * When the scan found matches but none still match, no notice shows:
 	 * "Your rules are unchanged" would be false.
 	 */

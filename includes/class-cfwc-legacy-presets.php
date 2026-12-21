@@ -40,7 +40,8 @@ class CFWC_Legacy_Presets {
 
 	/**
 	 * Dismissal option of the one-time notice, written by the
-	 * cfwc_dismiss_settings_notice AJAX action with the key legacy_presets.
+	 * cfwc_dismiss_settings_notice AJAX action with the key legacy_presets,
+	 * and by maybe_scan() on a fresh install or a failed scan.
 	 *
 	 * @var string
 	 */
@@ -251,6 +252,11 @@ class CFWC_Legacy_Presets {
 	 * with a constant value is atomic, so only the first request after the
 	 * upgrade scans, also under concurrent requests.
 	 *
+	 * A fresh install or a failed scan can never show the one-time notice, so
+	 * the scan also marks it dismissed. That option is autoloaded, and
+	 * maybe_show_notice() then returns before it reads the result option,
+	 * which is not.
+	 *
 	 * @since 1.4.1
 	 * @param string|false $previous_version The cfwc_version stored before this request; false on a fresh install.
 	 */
@@ -282,6 +288,10 @@ class CFWC_Legacy_Presets {
 		}
 
 		update_option( self::RESULT_OPTION, $result, false );
+
+		if ( $result['fresh_install'] || isset( $result['error'] ) ) {
+			update_option( self::DISMISSED_OPTION, true );
+		}
 	}
 
 	/**

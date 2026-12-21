@@ -31,6 +31,7 @@ class Legacy_Preset_Scan_Test extends \WC_Unit_Test_Case {
 		delete_option( 'cfwc_rules' );
 		delete_option( \CFWC_Legacy_Presets::SCANNED_OPTION );
 		delete_option( \CFWC_Legacy_Presets::RESULT_OPTION );
+		delete_option( \CFWC_Legacy_Presets::DISMISSED_OPTION );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 	}
 
@@ -43,6 +44,7 @@ class Legacy_Preset_Scan_Test extends \WC_Unit_Test_Case {
 		delete_option( 'cfwc_rules' );
 		delete_option( \CFWC_Legacy_Presets::SCANNED_OPTION );
 		delete_option( \CFWC_Legacy_Presets::RESULT_OPTION );
+		delete_option( \CFWC_Legacy_Presets::DISMISSED_OPTION );
 		unset( $_POST['cfwc_rules'] );
 		parent::tearDown();
 	}
@@ -371,6 +373,31 @@ class Legacy_Preset_Scan_Test extends \WC_Unit_Test_Case {
 		$this->assertTrue( $result['fresh_install'] );
 		$this->assertSame( array(), $result['rules'] );
 		$this->assertSame( '1', (string) get_option( \CFWC_Legacy_Presets::SCANNED_OPTION ) );
+		$this->assertTrue( (bool) get_option( \CFWC_Legacy_Presets::DISMISSED_OPTION ), 'A fresh install never sees the notice.' );
+		$this->assertDismissalIsAutoloaded();
+	}
+
+	/**
+	 * Stores that can see the notice are not marked dismissed by the scan.
+	 */
+	public function test_scan_does_not_dismiss_the_notice_on_an_upgraded_store(): void {
+		$this->scan();
+		$this->assertFalse( get_option( \CFWC_Legacy_Presets::DISMISSED_OPTION ), 'No matches: the short notice shows.' );
+
+		delete_option( \CFWC_Legacy_Presets::SCANNED_OPTION );
+		$this->apply_legacy_preset( 'eu_all_to_us' );
+		$this->assertCount( 27, $this->scan()['rules'] );
+		$this->assertFalse( get_option( \CFWC_Legacy_Presets::DISMISSED_OPTION ), 'Matches: the count notice shows.' );
+	}
+
+	/**
+	 * The dismissal option the scan writes is autoloaded.
+	 */
+	private function assertDismissalIsAutoloaded(): void {
+		global $wpdb;
+
+		$autoload = $wpdb->get_var( $wpdb->prepare( "SELECT autoload FROM {$wpdb->options} WHERE option_name = %s", \CFWC_Legacy_Presets::DISMISSED_OPTION ) );
+		$this->assertContains( $autoload, array( 'yes', 'on', 'auto', 'auto-on' ) );
 	}
 
 	/**
@@ -432,6 +459,8 @@ class Legacy_Preset_Scan_Test extends \WC_Unit_Test_Case {
 
 		$this->assertSame( 'Simulated read failure', $result['error'] );
 		$this->assertSame( array(), $result['rules'] );
+		$this->assertTrue( (bool) get_option( \CFWC_Legacy_Presets::DISMISSED_OPTION ), 'A failed scan never shows the notice.' );
+		$this->assertDismissalIsAutoloaded();
 	}
 
 	/**
@@ -458,6 +487,7 @@ class Legacy_Preset_Scan_Test extends \WC_Unit_Test_Case {
 		\Customs_Fees_WooCommerce::instance()->maybe_run_migrations();
 
 		$this->assertTrue( get_option( \CFWC_Legacy_Presets::RESULT_OPTION )['fresh_install'] );
+		$this->assertTrue( (bool) get_option( \CFWC_Legacy_Presets::DISMISSED_OPTION ) );
 	}
 
 	/**
