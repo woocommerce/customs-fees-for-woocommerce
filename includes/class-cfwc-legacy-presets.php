@@ -256,13 +256,20 @@ class CFWC_Legacy_Presets {
 	 * with a constant value is atomic, so only the first request after the
 	 * upgrade scans, also under concurrent requests.
 	 *
+	 * A fresh install has no stored cfwc_version and no rules. The version
+	 * alone is not enough: a subsite network-activated on 1.0.0 to 1.1.9 never
+	 * stored it, but can hold preset rules.
+	 *
 	 * A fresh install or a failed scan can never show the one-time notice, so
 	 * the scan also marks it dismissed. That option is autoloaded, and
 	 * maybe_show_notice() then returns before it reads the result option,
 	 * which is not.
 	 *
+	 * When the result cannot be stored, the flag is removed again, so the
+	 * next request scans again.
+	 *
 	 * @since 1.4.1
-	 * @param string|false $previous_version The cfwc_version stored before this request; false on a fresh install.
+	 * @param string|false $previous_version The cfwc_version stored before this request; false when none was stored.
 	 */
 	public static function maybe_scan( $previous_version ) {
 		if ( ! add_option( self::SCANNED_OPTION, 1 ) ) {
@@ -272,14 +279,17 @@ class CFWC_Legacy_Presets {
 		$result = array(
 			'scanned_at'    => time(),
 			'version'       => defined( 'CFWC_VERSION' ) ? CFWC_VERSION : '',
-			'fresh_install' => false === $previous_version,
+			'fresh_install' => false,
 			'rules'         => array(),
 		);
 
 		try {
+			$rules = get_option( 'cfwc_rules', array() );
+
 			// A fresh install never had the presets, so there is nothing to find.
+			$result['fresh_install'] = false === $previous_version && empty( $rules );
 			if ( ! $result['fresh_install'] ) {
-				$result['rules'] = self::find_matches( get_option( 'cfwc_rules', array() ) );
+				$result['rules'] = self::find_matches( $rules );
 			}
 		} catch ( Throwable $e ) {
 			$result['error'] = $e->getMessage();
@@ -291,7 +301,11 @@ class CFWC_Legacy_Presets {
 			}
 		}
 
-		update_option( self::RESULT_OPTION, $result, false );
+		// update_option() also returns false when the stored value is already the same.
+		if ( ! update_option( self::RESULT_OPTION, $result, false ) && get_option( self::RESULT_OPTION ) !== $result ) {
+			delete_option( self::SCANNED_OPTION );
+			return;
+		}
 
 		if ( $result['fresh_install'] || isset( $result['error'] ) ) {
 			update_option( self::DISMISSED_OPTION, true );

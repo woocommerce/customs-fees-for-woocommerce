@@ -41,6 +41,7 @@ class Legacy_Preset_Scan_Test extends \WC_Unit_Test_Case {
 	public function tearDown(): void {
 		remove_all_filters( 'cfwc_preset_templates' );
 		remove_all_filters( 'pre_option_cfwc_rules' );
+		remove_all_filters( 'pre_update_option_' . \CFWC_Legacy_Presets::RESULT_OPTION );
 		delete_option( 'cfwc_rules' );
 		delete_option( \CFWC_Legacy_Presets::SCANNED_OPTION );
 		delete_option( \CFWC_Legacy_Presets::RESULT_OPTION );
@@ -362,11 +363,9 @@ class Legacy_Preset_Scan_Test extends \WC_Unit_Test_Case {
 	}
 
 	/**
-	 * A fresh install (no cfwc_version before this request) is recorded but not scanned.
+	 * A fresh install (no cfwc_version before this request and no rules) is recorded but not scanned.
 	 */
 	public function test_fresh_install_is_not_scanned(): void {
-		$this->apply_legacy_preset( 'us_general' );
-
 		\CFWC_Legacy_Presets::maybe_scan( false );
 		$result = get_option( \CFWC_Legacy_Presets::RESULT_OPTION );
 
@@ -375,6 +374,61 @@ class Legacy_Preset_Scan_Test extends \WC_Unit_Test_Case {
 		$this->assertSame( '1', (string) get_option( \CFWC_Legacy_Presets::SCANNED_OPTION ) );
 		$this->assertTrue( (bool) get_option( \CFWC_Legacy_Presets::DISMISSED_OPTION ), 'A fresh install never sees the notice.' );
 		$this->assertDismissalIsAutoloaded();
+	}
+
+	/**
+	 * No stored version but preset rules (a subsite network-activated on 1.0.0 to 1.1.9): scanned, not dismissed.
+	 */
+	public function test_missing_version_with_rules_is_scanned(): void {
+		$this->apply_legacy_preset( 'us_general' );
+
+		\CFWC_Legacy_Presets::maybe_scan( false );
+		$result = get_option( \CFWC_Legacy_Presets::RESULT_OPTION );
+
+		$this->assertFalse( $result['fresh_install'] );
+		$this->assertCount( 1, $result['rules'] );
+		$this->assertFalse( get_option( \CFWC_Legacy_Presets::DISMISSED_OPTION ) );
+		$this->assertStringContainsString( '1 of your rules appears', $this->notice_html() );
+	}
+
+	/**
+	 * When the result cannot be stored, the flag is removed and the next request scans again.
+	 */
+	public function test_failed_result_write_lets_the_next_request_scan(): void {
+		$this->apply_legacy_preset( 'us_general' );
+		// Returning the old value makes update_option() write nothing and return false.
+		add_filter(
+			'pre_update_option_' . \CFWC_Legacy_Presets::RESULT_OPTION,
+			static function ( $value, $old_value ) {
+				unset( $value );
+				return $old_value;
+			},
+			10,
+			2
+		);
+
+		\CFWC_Legacy_Presets::maybe_scan( '1.4.0' );
+		remove_all_filters( 'pre_update_option_' . \CFWC_Legacy_Presets::RESULT_OPTION );
+
+		$this->assertFalse( get_option( \CFWC_Legacy_Presets::RESULT_OPTION ) );
+		$this->assertFalse( get_option( \CFWC_Legacy_Presets::SCANNED_OPTION ) );
+		$this->assertFalse( get_option( \CFWC_Legacy_Presets::DISMISSED_OPTION ) );
+
+		\CFWC_Legacy_Presets::maybe_scan( '1.4.0' );
+
+		$this->assertCount( 1, get_option( \CFWC_Legacy_Presets::RESULT_OPTION )['rules'] );
+		$this->assertSame( '1', (string) get_option( \CFWC_Legacy_Presets::SCANNED_OPTION ) );
+	}
+
+	/**
+	 * Render the one-time notice.
+	 *
+	 * @return string
+	 */
+	private function notice_html(): string {
+		ob_start();
+		\CFWC_Legacy_Presets::maybe_show_notice();
+		return (string) ob_get_clean();
 	}
 
 	/**
