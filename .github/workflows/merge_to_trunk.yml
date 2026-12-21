@@ -15,6 +15,13 @@ permissions:
   contents: read
 
 jobs:
+  # Runs next to build and QIT, not before them: a PHPUnit failure is reported
+  # (Slack, run status) but does not stop the build or QIT.
+  phpunit-tests:
+    if: github.event.pull_request.merged == true
+    name: PHPUnit tests
+    uses: ./.github/workflows/phpunit_runner.yml
+
   build:
     if: github.event.pull_request.merged == true
     name: Build project
@@ -41,7 +48,7 @@ jobs:
 
   handle-success:
     if: ${{ success() && github.event.pull_request.merged == true }}
-    needs: qit-tests
+    needs: [ phpunit-tests, qit-tests ]
     name: Handle success
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -55,7 +62,7 @@ jobs:
 
   handle-cancelled:
     if: ${{ cancelled() && github.event.pull_request.merged == true }}
-    needs: qit-tests
+    needs: [ phpunit-tests, qit-tests ]
     name: Handle cancellation
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -69,7 +76,7 @@ jobs:
 
   handle-error:
     if: ${{ failure() && github.event.pull_request.merged == true }}
-    needs: qit-tests
+    needs: [ phpunit-tests, qit-tests ]
     name: Handle failure
     runs-on: ubuntu-latest
     timeout-minutes: 5

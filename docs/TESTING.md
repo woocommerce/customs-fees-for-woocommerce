@@ -419,15 +419,16 @@ There is no local E2E suite. End-to-end coverage runs through WooCommerce QIT in
 
 ### Continuous integration
 
-CI runs WooCommerce QIT (Quality Insights Toolkit) tests remotely. There are no PHPUnit, PHPCS, or JavaScript test steps in CI -- PHPUnit runs locally only, via `composer test`.
+CI runs the PHPUnit suite and WooCommerce QIT (Quality Insights Toolkit) tests. There are no PHPCS or JavaScript test steps in CI.
 
-- `merge_to_trunk.yml` -- after a PR merges to `trunk`, builds the plugin and runs the QIT activation, security, phpcompatibility, validation, and phpstan tests.
-- `cron_qit.yml` -- weekly (Sundays at 02:00 UTC), runs the same tests plus woo-api, woo-e2e, and malware against WP stable / WC nightly.
+- `phpunit.yml` -- on every PR to `trunk`, runs `composer test` on single site and multisite (PHP 8.3, latest WooCommerce and WordPress) through `phpunit_runner.yml`. Its `PHPUnit result` job is the one to make a required check.
+- `merge_to_trunk.yml` -- after a PR merges to `trunk`, builds the plugin and runs the QIT activation, security, phpcompatibility, validation, and phpstan tests. PHPUnit runs next to them; a failure is reported but does not stop the build or QIT.
+- `cron_qit.yml` -- weekly (Sundays at 02:00 UTC), runs the same tests plus woo-api, woo-e2e, and malware against WP stable / WC nightly, and PHPUnit against WC nightly.
 - `qit.yml` -- runs individual QIT tests on demand, via workflow dispatch or `needs: qit ... test` PR labels.
-- `manual_qit.yml` -- workflow dispatch only, runs a selectable QIT test set against a chosen branch.
+- `manual_qit.yml` -- workflow dispatch only, runs a selectable QIT test set against a chosen branch. With Extension Tests set to `Unit Tests` or `All`, it also runs PHPUnit on the chosen PHP, WC and WP versions.
 - `maintenance-update-version-requirements.yml` -- daily, keeps the WP/WC/PHP version requirement headers current and opens a PR when a bump is needed.
 
-The first two call `qit_runner.yml`, which defaults to PHP 8.4, while `qit.yml` runs the QIT CLI directly; the PHP versions in the recommended test environment above are manual-testing guidance and are not exercised by CI.
+`merge_to_trunk.yml` and `cron_qit.yml` call `qit_runner.yml`, which defaults to PHP 8.4, while `qit.yml` runs the QIT CLI directly. Of the PHP versions in the recommended test environment above, CI runs PHPUnit on 8.3 and QIT on 8.4; 7.4 is for manual testing.
 
 ---
 

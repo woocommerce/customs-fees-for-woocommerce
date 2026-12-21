@@ -10,6 +10,14 @@ permissions:
 
 jobs:
 
+  # Runs next to build and QIT, not before them: a PHPUnit failure is reported
+  # (Slack, run status) but does not stop the build or QIT.
+  phpunit-tests:
+    name: PHPUnit tests
+    uses: ./.github/workflows/phpunit_runner.yml
+    with:
+      wc-version: 'nightly'
+
   build:
     name: Build project
     uses: ./.github/workflows/build.yml
@@ -41,7 +49,7 @@ jobs:
 
   handle-success:
     if: ${{ success() }}
-    needs: qit-tests
+    needs: [ phpunit-tests, qit-tests ]
     name: Handle success
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -55,7 +63,7 @@ jobs:
 
   handle-error:
     if: ${{ failure() }}
-    needs: qit-tests
+    needs: [ phpunit-tests, qit-tests ]
     name: Handle failure
     runs-on: ubuntu-latest
     timeout-minutes: 5
