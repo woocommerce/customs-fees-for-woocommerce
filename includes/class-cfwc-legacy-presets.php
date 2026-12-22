@@ -252,14 +252,16 @@ class CFWC_Legacy_Presets {
 	/**
 	 * Run the scan once per site.
 	 *
-	 * Called from Customs_Fees_WooCommerce::maybe_run_migrations(). add_option()
-	 * with a constant value is atomic, so only one request stores a result,
-	 * also under concurrent requests.
+	 * Called from Customs_Fees_WooCommerce::maybe_run_migrations(). The flag
+	 * stops a second scan. add_option() with a constant value is atomic, so of
+	 * several concurrent requests only the one that takes the flag stores its
+	 * result.
 	 *
-	 * Rules from 1.0.0 to 1.1.9 get their rule_id from the valuation migration,
-	 * which can still be running in another request. While a matching rule has
-	 * no rule_id, this request takes no flag and stores nothing, so it never
-	 * blocks the request that saves the ids. A later request scans.
+	 * Rules from 1.0.0 to 1.1.9 have no rule_id until the valuation migration
+	 * adds it. While a matching rule has no rule_id, the scan waits: it takes no
+	 * flag and stores nothing. It runs on the first request after the ids are
+	 * saved, by the migration or, if the migration did not finish, by the next
+	 * save of the settings.
 	 *
 	 * A fresh install has no stored cfwc_version and no rules. The version
 	 * alone is not enough: a subsite network-activated on 1.0.0 to 1.1.9 never
@@ -272,11 +274,12 @@ class CFWC_Legacy_Presets {
 	 *
 	 * When the result cannot be stored, the flag is removed again, so the
 	 * next request scans again. On a fresh install the caller must then not
-	 * store cfwc_version, or the next request sees an upgraded store.
+	 * store cfwc_version, or the next request treats the site as an upgrade.
 	 *
 	 * @since 1.4.1
 	 * @param string|false $previous_version The cfwc_version stored before this request; false when none was stored.
-	 * @return bool False when a fresh install could not be recorded, true otherwise.
+	 * @return bool False when the result of a fresh install could not be stored. True in every other case,
+	 *              also when another request took the flag first.
 	 */
 	public static function maybe_scan( $previous_version ) {
 		if ( get_option( self::SCANNED_OPTION ) ) {
