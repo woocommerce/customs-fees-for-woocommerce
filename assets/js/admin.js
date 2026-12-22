@@ -16,6 +16,11 @@
     var currency_symbol = cfwc_admin.currency_symbol || "$";
     var presetData = cfwc_admin.templates || {};
     var strings = cfwc_admin.strings || {};
+    // Rules that matched a removed preset when the page loaded. PHP re-checks
+    // the signature on every render; here a rule loses the badge once it is
+    // edited in this session.
+    var legacyRuleIds = cfwc_admin.legacy_rule_ids || [];
+    var editedRuleIds = {};
 
     // Initialize Select2 for preset dropdown.
     if ($.fn.select2) {
@@ -1177,6 +1182,9 @@
         rules.push(ruleData);
       } else {
         // For existing rules, update at index.
+        if (rules[index] && rules[index].rule_id) {
+          editedRuleIds[rules[index].rule_id] = true;
+        }
         rules[index] = $.extend({}, rules[index], ruleData);
       }
 
@@ -1392,6 +1400,18 @@
 
           // Label with priority (first column).
           row += "<td>" + escapeHtml(rule.label || "");
+          if (
+            rule.rule_id &&
+            legacyRuleIds.indexOf(String(rule.rule_id)) !== -1 &&
+            !editedRuleIds[rule.rule_id]
+          ) {
+            row +=
+              ' <span class="cfwc-legacy-preset-badge" title="' +
+              escapeHtml(strings.legacy_preset_badge_title || "") +
+              '">' +
+              escapeHtml(strings.legacy_preset_badge || "From a removed preset") +
+              "</span>";
+          }
           if (rule.priority && rule.priority > 0) {
             row +=
               ' <span class="cfwc-priority-meta">(' +

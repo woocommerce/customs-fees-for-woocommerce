@@ -233,6 +233,9 @@ apply_filters( 'cfwc_countries_for_rules', $countries );
 
 // Filter preset templates
 apply_filters( 'cfwc_preset_templates', $templates );
+
+// Filter the duty-solutions guide URL linked from the notices
+apply_filters( 'cfwc_duty_guide_url', 'https://woocommerce.com/document/customs-fees/' );
 ```
 
 #### Configuration Filters
