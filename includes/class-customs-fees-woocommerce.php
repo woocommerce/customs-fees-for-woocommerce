@@ -140,9 +140,7 @@ final class Customs_Fees_WooCommerce {
 			if ( false === get_option( 'cfwc_rules' ) ) {
 				add_option( 'cfwc_rules', array() );
 			}
-			if ( false === get_option( 'cfwc_version' ) ) {
-				add_option( 'cfwc_version', CFWC_VERSION );
-			}
+			// cfwc_version is stored by maybe_run_migrations(), which runs before this on `init`.
 
 			// Clear the activation flag.
 			delete_option( 'cfwc_activated' );
@@ -187,8 +185,9 @@ final class Customs_Fees_WooCommerce {
 
 		// Scan once for rules that came from the presets removed in 1.4.0.
 		// Read only: cfwc_rules is not changed, so the rules cache stays valid.
-		if ( class_exists( 'CFWC_Legacy_Presets' ) ) {
-			CFWC_Legacy_Presets::maybe_scan( $previous_version );
+		if ( class_exists( 'CFWC_Legacy_Presets' ) && ! CFWC_Legacy_Presets::maybe_scan( $previous_version ) ) {
+			// A fresh install was not recorded: store no version, so the next request still sees one.
+			return;
 		}
 
 		// Keep cfwc_version aligned with the running plugin so future

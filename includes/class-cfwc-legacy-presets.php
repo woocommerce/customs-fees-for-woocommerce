@@ -271,14 +271,16 @@ class CFWC_Legacy_Presets {
 	 * which is not.
 	 *
 	 * When the result cannot be stored, the flag is removed again, so the
-	 * next request scans again.
+	 * next request scans again. On a fresh install the caller must then not
+	 * store cfwc_version, or the next request sees an upgraded store.
 	 *
 	 * @since 1.4.1
 	 * @param string|false $previous_version The cfwc_version stored before this request; false when none was stored.
+	 * @return bool False when a fresh install could not be recorded, true otherwise.
 	 */
 	public static function maybe_scan( $previous_version ) {
 		if ( get_option( self::SCANNED_OPTION ) ) {
-			return;
+			return true;
 		}
 
 		$result = array(
@@ -295,7 +297,7 @@ class CFWC_Legacy_Presets {
 			$result['fresh_install'] = false === $previous_version && empty( $rules );
 			if ( ! $result['fresh_install'] ) {
 				if ( self::has_match_without_id( $rules ) ) {
-					return;
+					return true;
 				}
 				$result['rules'] = self::find_matches( $rules );
 			}
@@ -310,18 +312,26 @@ class CFWC_Legacy_Presets {
 		}
 
 		if ( ! add_option( self::SCANNED_OPTION, 1 ) ) {
-			return;
+			return true;
 		}
 
 		// update_option() also returns false when the stored value is already the same.
 		if ( ! update_option( self::RESULT_OPTION, $result, false ) && get_option( self::RESULT_OPTION ) !== $result ) {
 			delete_option( self::SCANNED_OPTION );
-			return;
+			if ( function_exists( 'wc_get_logger' ) ) {
+				wc_get_logger()->error(
+					'Legacy preset scan result could not be saved. The next request scans again.',
+					array( 'source' => 'customs-fees' )
+				);
+			}
+			return ! $result['fresh_install'];
 		}
 
 		if ( $result['fresh_install'] || isset( $result['error'] ) ) {
 			update_option( self::DISMISSED_OPTION, true );
 		}
+
+		return true;
 	}
 
 	/**

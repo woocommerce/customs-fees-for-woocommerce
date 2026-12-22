@@ -407,10 +407,9 @@ class Legacy_Preset_Scan_Test extends \WC_Unit_Test_Case {
 	}
 
 	/**
-	 * When the result cannot be stored, the flag is removed and the next request scans again.
+	 * Make every write of the scan result fail.
 	 */
-	public function test_failed_result_write_lets_the_next_request_scan(): void {
-		$this->apply_legacy_preset( 'us_general' );
+	private function fail_result_write(): void {
 		// Returning the old value makes update_option() write nothing and return false.
 		add_filter(
 			'pre_update_option_' . \CFWC_Legacy_Presets::RESULT_OPTION,
@@ -421,6 +420,14 @@ class Legacy_Preset_Scan_Test extends \WC_Unit_Test_Case {
 			10,
 			2
 		);
+	}
+
+	/**
+	 * When the result cannot be stored, the flag is removed and the next request scans again.
+	 */
+	public function test_failed_result_write_lets_the_next_request_scan(): void {
+		$this->apply_legacy_preset( 'us_general' );
+		$this->fail_result_write();
 
 		\CFWC_Legacy_Presets::maybe_scan( '1.4.0' );
 		remove_all_filters( 'pre_update_option_' . \CFWC_Legacy_Presets::RESULT_OPTION );
@@ -433,6 +440,93 @@ class Legacy_Preset_Scan_Test extends \WC_Unit_Test_Case {
 
 		$this->assertCount( 1, get_option( \CFWC_Legacy_Presets::RESULT_OPTION )['rules'] );
 		$this->assertSame( '1', (string) get_option( \CFWC_Legacy_Presets::SCANNED_OPTION ) );
+	}
+
+	/**
+	 * A result that cannot be stored is logged.
+	 */
+	public function test_failed_result_write_is_logged(): void {
+		$logger = $this->createMock( \WC_Logger_Interface::class );
+		$logger->expects( $this->once() )
+			->method( 'error' )
+			->with( $this->stringContains( 'Legacy preset scan' ), array( 'source' => 'customs-fees' ) );
+		$use_mock = static function () use ( $logger ) {
+			return $logger;
+		};
+		add_filter( 'woocommerce_logging_class', $use_mock );
+		$this->fail_result_write();
+
+		\CFWC_Legacy_Presets::maybe_scan( '1.4.0' );
+		remove_filter( 'woocommerce_logging_class', $use_mock );
+	}
+
+	/**
+	 * Whether the plugin was activated just before the first request.
+	 *
+	 * @return array<string,array{0:bool}>
+	 */
+	public function activation_data(): array {
+		return array(
+			'activation pending'    => array( true ),
+			'no activation pending' => array( false ),
+		);
+	}
+
+	/**
+	 * A fresh install whose first result write fails is still a fresh install on the next request.
+	 *
+	 * @dataProvider activation_data
+	 *
+	 * @param bool $activated Whether cfwc_activated is set.
+	 */
+	public function test_fresh_install_survives_a_failed_result_write( bool $activated ): void {
+		$plugin = \Customs_Fees_WooCommerce::instance();
+		delete_option( 'cfwc_version' );
+		delete_option( 'cfwc_activated' );
+		if ( $activated ) {
+			\Customs_Fees_WooCommerce::activate();
+		}
+
+		// First admin request: init, then admin_init.
+		$this->fail_result_write();
+		$plugin->maybe_run_migrations();
+		$plugin->maybe_activate();
+		remove_all_filters( 'pre_update_option_' . \CFWC_Legacy_Presets::RESULT_OPTION );
+
+		$this->assertFalse( get_option( \CFWC_Legacy_Presets::RESULT_OPTION ) );
+		$this->assertFalse( get_option( 'cfwc_activated' ) );
+
+		// Second admin request.
+		$plugin->maybe_run_migrations();
+		$plugin->maybe_activate();
+
+		$this->assertTrue( get_option( \CFWC_Legacy_Presets::RESULT_OPTION )['fresh_install'] );
+		$this->assertSame( '', $this->notice_html() );
+		$this->assertSame( CFWC_VERSION, get_option( 'cfwc_version' ), 'The version is stored once the scan is recorded.' );
+	}
+
+	/**
+	 * A failed result write holds back the version only on a fresh install.
+	 */
+	public function test_failed_result_write_keeps_the_version_bump_on_other_stores(): void {
+		$this->apply_legacy_preset( 'us_general' );
+		$this->fail_result_write();
+
+		foreach ( array( '1.4.0', false ) as $previous_version ) {
+			delete_option( 'cfwc_version' );
+			if ( $previous_version ) {
+				update_option( 'cfwc_version', $previous_version );
+			}
+			\Customs_Fees_WooCommerce::instance()->maybe_run_migrations();
+			$this->assertSame( CFWC_VERSION, get_option( 'cfwc_version' ) );
+		}
+		remove_all_filters( 'pre_update_option_' . \CFWC_Legacy_Presets::RESULT_OPTION );
+
+		\Customs_Fees_WooCommerce::instance()->maybe_run_migrations();
+		$result = get_option( \CFWC_Legacy_Presets::RESULT_OPTION );
+
+		$this->assertFalse( $result['fresh_install'] );
+		$this->assertCount( 1, $result['rules'] );
 	}
 
 	/**
