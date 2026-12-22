@@ -253,8 +253,13 @@ class CFWC_Legacy_Presets {
 	 * Run the scan once per site.
 	 *
 	 * Called from Customs_Fees_WooCommerce::maybe_run_migrations(). add_option()
-	 * with a constant value is atomic, so only the first request after the
-	 * upgrade scans, also under concurrent requests.
+	 * with a constant value is atomic, so only one request stores a result,
+	 * also under concurrent requests.
+	 *
+	 * Rules from 1.0.0 to 1.1.9 get their rule_id from the valuation migration,
+	 * which can still be running in another request. While a matching rule has
+	 * no rule_id, this request takes no flag and stores nothing, so it never
+	 * blocks the request that saves the ids. A later request scans.
 	 *
 	 * A fresh install has no stored cfwc_version and no rules. The version
 	 * alone is not enough: a subsite network-activated on 1.0.0 to 1.1.9 never
@@ -272,7 +277,7 @@ class CFWC_Legacy_Presets {
 	 * @param string|false $previous_version The cfwc_version stored before this request; false when none was stored.
 	 */
 	public static function maybe_scan( $previous_version ) {
-		if ( ! add_option( self::SCANNED_OPTION, 1 ) ) {
+		if ( get_option( self::SCANNED_OPTION ) ) {
 			return;
 		}
 
@@ -289,6 +294,9 @@ class CFWC_Legacy_Presets {
 			// A fresh install never had the presets, so there is nothing to find.
 			$result['fresh_install'] = false === $previous_version && empty( $rules );
 			if ( ! $result['fresh_install'] ) {
+				if ( self::has_match_without_id( $rules ) ) {
+					return;
+				}
 				$result['rules'] = self::find_matches( $rules );
 			}
 		} catch ( Throwable $e ) {
@@ -301,6 +309,10 @@ class CFWC_Legacy_Presets {
 			}
 		}
 
+		if ( ! add_option( self::SCANNED_OPTION, 1 ) ) {
+			return;
+		}
+
 		// update_option() also returns false when the stored value is already the same.
 		if ( ! update_option( self::RESULT_OPTION, $result, false ) && get_option( self::RESULT_OPTION ) !== $result ) {
 			delete_option( self::SCANNED_OPTION );
@@ -310,6 +322,23 @@ class CFWC_Legacy_Presets {
 		if ( $result['fresh_install'] || isset( $result['error'] ) ) {
 			update_option( self::DISMISSED_OPTION, true );
 		}
+	}
+
+	/**
+	 * Whether a rule from a removed preset still waits for its rule_id.
+	 *
+	 * @since 1.4.1
+	 * @param mixed $rules Rules as stored in cfwc_rules.
+	 * @return bool
+	 */
+	private static function has_match_without_id( $rules ) {
+		foreach ( (array) $rules as $rule ) {
+			if ( is_array( $rule ) && empty( $rule['rule_id'] ) && isset( self::get_signatures()[ self::signature_key( $rule ) ] ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**

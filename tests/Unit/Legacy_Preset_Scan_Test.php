@@ -41,6 +41,7 @@ class Legacy_Preset_Scan_Test extends \WC_Unit_Test_Case {
 	public function tearDown(): void {
 		remove_all_filters( 'cfwc_preset_templates' );
 		remove_all_filters( 'pre_option_cfwc_rules' );
+		remove_all_filters( 'pre_update_option_cfwc_rules' );
 		remove_all_filters( 'pre_update_option_' . \CFWC_Legacy_Presets::RESULT_OPTION );
 		delete_option( 'cfwc_rules' );
 		delete_option( \CFWC_Legacy_Presets::SCANNED_OPTION );
@@ -71,6 +72,20 @@ class Legacy_Preset_Scan_Test extends \WC_Unit_Test_Case {
 		$method->setAccessible( true );
 		$method->invoke( new \CFWC_Settings() );
 		unset( $_POST['cfwc_rules'] );
+	}
+
+	/**
+	 * The China to US rules as 1.1.9 stored them: the 1.2.1 rules without the per-rule valuation fields.
+	 *
+	 * @return array
+	 */
+	private function release_119_rules(): array {
+		$rules = array();
+		foreach ( ( new \CFWC_Legacy_Templates_1_2_1() )->get_templates()['china_to_us']['rules'] as $rule ) {
+			unset( $rule['rule_id'], $rule['valuation_method'], $rule['base_includes'] );
+			$rules[] = $rule;
+		}
+		return $rules;
 	}
 
 	/**
@@ -549,13 +564,7 @@ class Legacy_Preset_Scan_Test extends \WC_Unit_Test_Case {
 	 * the runner gives the rules their ids first, then the scan flags all of them.
 	 */
 	public function test_runner_flags_release_119_rules_without_a_stored_version(): void {
-		// 1.1.9 stored the China to US rules as declared: the 1.2.1 rules without the per-rule valuation fields.
-		$rules = array();
-		foreach ( ( new \CFWC_Legacy_Templates_1_2_1() )->get_templates()['china_to_us']['rules'] as $rule ) {
-			unset( $rule['rule_id'], $rule['valuation_method'], $rule['base_includes'] );
-			$rules[] = $rule;
-		}
-		update_option( 'cfwc_rules', $rules );
+		update_option( 'cfwc_rules', $this->release_119_rules() );
 		delete_option( 'cfwc_version' );
 		delete_option( 'cfwc_rules_migrated_perrule_valuation' );
 
@@ -565,6 +574,76 @@ class Legacy_Preset_Scan_Test extends \WC_Unit_Test_Case {
 		$this->assertFalse( $result['fresh_install'] );
 		$this->assertCount( 15, $result['rules'] );
 		$this->assertFalse( get_option( \CFWC_Legacy_Presets::DISMISSED_OPTION ) );
+	}
+
+	/**
+	 * Another request took the migration flag and did not save the rule ids yet:
+	 * nothing is recorded, and the first run after the ids are saved finds every rule.
+	 */
+	public function test_scan_waits_until_matching_rules_have_ids(): void {
+		update_option( 'cfwc_rules', $this->release_119_rules() );
+		update_option( 'cfwc_version', '1.1.9' );
+		update_option( 'cfwc_rules_migrated_perrule_valuation', 1 );
+
+		\Customs_Fees_WooCommerce::instance()->maybe_run_migrations();
+
+		$this->assertFalse( get_option( \CFWC_Legacy_Presets::RESULT_OPTION ), 'No result while the ids are missing.' );
+		$this->assertFalse( get_option( \CFWC_Legacy_Presets::SCANNED_OPTION ), 'The scan is still open.' );
+		$this->assertSame( '', $this->notice_html() );
+
+		update_option( 'cfwc_rules', \CFWC_Settings::migrate_rules( get_option( 'cfwc_rules' ) ) );
+		\Customs_Fees_WooCommerce::instance()->maybe_run_migrations();
+
+		$this->assertCount( 15, get_option( \CFWC_Legacy_Presets::RESULT_OPTION )['rules'] );
+		$this->assertSame( '1', (string) get_option( \CFWC_Legacy_Presets::SCANNED_OPTION ) );
+	}
+
+	/**
+	 * A second request that runs in the middle of the migration does not stop
+	 * the first request from finding every rule.
+	 */
+	public function test_request_during_the_migration_does_not_block_the_scan(): void {
+		update_option( 'cfwc_rules', $this->release_119_rules() );
+		update_option( 'cfwc_version', '1.1.9' );
+		delete_option( 'cfwc_rules_migrated_perrule_valuation' );
+		$second_requests = 0;
+		// Runs after the migration flag is taken and before the ids are saved.
+		add_filter(
+			'pre_update_option_cfwc_rules',
+			static function ( $value ) use ( &$second_requests ) {
+				++$second_requests;
+				\Customs_Fees_WooCommerce::instance()->maybe_run_migrations();
+				return $value;
+			}
+		);
+
+		\Customs_Fees_WooCommerce::instance()->maybe_run_migrations();
+		remove_all_filters( 'pre_update_option_cfwc_rules' );
+
+		$this->assertSame( 1, $second_requests );
+		$this->assertCount( 15, get_option( \CFWC_Legacy_Presets::RESULT_OPTION )['rules'] );
+	}
+
+	/**
+	 * Rules without ids that match no preset do not hold back the scan.
+	 */
+	public function test_other_rules_without_ids_do_not_block_the_scan(): void {
+		$this->apply_legacy_preset( 'us_general' );
+		$rules   = get_option( 'cfwc_rules' );
+		$rules[] = array(
+			'from_country' => 'GB',
+			'to_country'   => 'US',
+			'label'        => 'Manual GB duty',
+			'type'         => 'percentage',
+			'rate'         => 12.5,
+		);
+		update_option( 'cfwc_rules', $rules );
+		update_option( 'cfwc_rules_migrated_perrule_valuation', 1 );
+
+		\Customs_Fees_WooCommerce::instance()->maybe_run_migrations();
+
+		$this->assertCount( 1, get_option( \CFWC_Legacy_Presets::RESULT_OPTION )['rules'] );
+		$this->assertSame( '1', (string) get_option( \CFWC_Legacy_Presets::SCANNED_OPTION ) );
 	}
 
 	/**
