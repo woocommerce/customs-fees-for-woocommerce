@@ -161,8 +161,8 @@ final class Customs_Fees_WooCommerce {
 	 * @since 1.2.0
 	 */
 	public function maybe_run_migrations() {
-		// Read before the version bump below: false means this site never ran
-		// an earlier release, so it is a fresh install.
+		// Read before the version bump below. False means that no version was
+		// stored; maybe_scan() decides if that is a fresh install.
 		$previous_version = get_option( 'cfwc_version' );
 
 		// Migration: per-rule valuation fields (rule_id, valuation_method,
