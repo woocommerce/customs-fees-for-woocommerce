@@ -394,6 +394,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 	// We'll handle stacking risk together with mixed rules below for a more comprehensive notice.
 	?>
 	
+	<?php
+	// Permanent notice where the built-in preset loader used to be.
+	if ( class_exists( 'CFWC_Legacy_Presets' ) ) {
+		CFWC_Legacy_Presets::render_rates_notice();
+	}
+	?>
+
 	<?php if ( ! empty( $templates ) ) : ?>
 	<!-- Quick Preset Loader: only for templates added through the cfwc_preset_templates filter. -->
 	<div class="cfwc-preset-loader">
@@ -549,11 +556,19 @@ if ( ! defined( 'ABSPATH' ) ) {
 			</thead>
 			<tbody id="cfwc-rules-tbody">
 				<?php if ( ! empty( $rules ) ) : ?>
+					<?php
+					// Rules that still match a removed preset, re-checked on every render.
+					$cfwc_legacy_rule_ids = class_exists( 'CFWC_Legacy_Presets' ) ? CFWC_Legacy_Presets::get_legacy_rule_ids( $rules ) : array();
+					?>
 					<?php foreach ( $rules as $index => $rule ) : ?>
 						<tr class="cfwc-rule-row">
 							<td>
 								<?php
 								echo esc_html( $rule['label'] ?? '' );
+
+								if ( isset( $rule['rule_id'] ) && is_scalar( $rule['rule_id'] ) && in_array( (string) $rule['rule_id'], $cfwc_legacy_rule_ids, true ) ) {
+									echo wp_kses_post( CFWC_Legacy_Presets::badge_html() );
+								}
 
 								// Match JavaScript rendering for priority.
 								$priority = $rule['priority'] ?? 0;

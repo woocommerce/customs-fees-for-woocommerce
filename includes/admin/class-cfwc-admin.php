@@ -564,8 +564,12 @@ class CFWC_Admin {
 				'currency_symbol' => get_woocommerce_currency_symbol(),
 				// An object, so an empty list reaches the script as {} like a filled one, not [].
 				'templates'       => (object) $templates,
+				// Rules that still match a removed preset; admin.js badges them until edited.
+				'legacy_rule_ids' => class_exists( 'CFWC_Legacy_Presets' ) ? CFWC_Legacy_Presets::get_legacy_rule_ids() : array(),
 				'strings'         => array(
 					'select_country'             => __( 'Select a country', 'customs-fees-for-woocommerce' ),
+					'legacy_preset_badge'        => __( 'From a removed preset', 'customs-fees-for-woocommerce' ),
+					'legacy_preset_badge_title'  => __( 'This rule matches a rule from a preset that Customs Fees no longer ships. Its rate may be out of date.', 'customs-fees-for-woocommerce' ),
 					'select_preset_first'        => __( 'Please select a preset first.', 'customs-fees-for-woocommerce' ),
 					'import_preset'              => __( 'Import Preset Rules', 'customs-fees-for-woocommerce' ),
 					'add_to_existing'            => __( 'Add to Existing Rules', 'customs-fees-for-woocommerce' ),

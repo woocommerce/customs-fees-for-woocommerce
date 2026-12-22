@@ -95,6 +95,7 @@ class CFWC_Loader {
 		require_once $plugin_dir . 'includes/class-cfwc-display.php';
 		require_once $plugin_dir . 'includes/class-cfwc-emails.php';
 		require_once $plugin_dir . 'includes/class-cfwc-templates.php';
+		require_once $plugin_dir . 'includes/class-cfwc-legacy-presets.php';
 
 		// Load admin classes if in admin.
 		if ( is_admin() ) {
@@ -129,6 +130,9 @@ class CFWC_Loader {
 		// Initialize templates.
 		$templates = new CFWC_Templates();
 		$templates->init();
+
+		// Rules that came from the removed presets: cache hooks on every request, the notice in admin only.
+		CFWC_Legacy_Presets::init();
 
 		// Initialize admin if in admin.
 		if ( is_admin() ) {
