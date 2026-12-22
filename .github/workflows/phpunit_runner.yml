@@ -69,20 +69,21 @@ jobs:
           WC_INPUT: ${{ inputs.wc-version }}
         run: |
           case "$WC_INPUT" in
-            latest|stable) ref="$(gh api repos/woocommerce/woocommerce/releases/latest --jq .tag_name)" ;;
+            ''|latest|stable) ref="$(gh api repos/woocommerce/woocommerce/releases/latest --jq .tag_name)" ;;
             nightly) ref="trunk" ;;
             *) ref="$WC_INPUT" ;;
           esac
           echo "Resolved WooCommerce ref: $ref"
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          if [[ "$ref" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-.+)?$ ]]; then echo "release=true" >> "$GITHUB_OUTPUT"; fi
 
       # Cloning WooCommerce and running its composer install is most of a cold
-      # run. A release tag never changes, so the built tree is cached per tag;
-      # branches (nightly = trunk, release/*) move, so they are always fetched
-      # fresh.
+      # run. A release tag never changes, so the built tree is cached per tag.
+      # Any other ref (nightly = trunk, a branch) can move, so it is always
+      # fetched fresh.
       # The WordPress side is cheap and is always provisioned by `composer test`.
       - name: Cache WooCommerce test tree
-        if: steps.wc.outputs.ref != 'trunk' && !contains(steps.wc.outputs.ref, '/')
+        if: steps.wc.outputs.release == 'true'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: /tmp/woocommerce
