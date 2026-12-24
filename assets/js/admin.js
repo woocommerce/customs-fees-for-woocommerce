@@ -1420,7 +1420,7 @@
           if (rule.priority && rule.priority > 0) {
             row +=
               ' <span class="cfwc-priority-meta">(' +
-              rule.priority +
+              (parseInt(rule.priority, 10) || 0) +
               ' <span class="dashicons dashicons-info" ' +
               'title="Higher priority rules are checked first (0-100)"></span>)</span>';
           }
@@ -1506,9 +1506,9 @@
 
           // Rate/Amount.
           if (rule.type === "percentage") {
-            row += "<td>" + (rule.rate || 0) + "%</td>";
+            row += "<td>" + (parseFloat(rule.rate) || 0) + "%</td>";
           } else {
-            row += "<td>" + currency_symbol + (rule.amount || 0) + "</td>";
+            row += "<td>" + currency_symbol + (parseFloat(rule.amount) || 0) + "</td>";
           }
 
           // Valuation method badge.
