@@ -35,12 +35,14 @@
     // No need for tooltip handlers - browser handles title attributes natively.
 
     // Helper function to escape HTML, safe in text and in quoted attributes.
+    // Like esc_html(), it keeps existing character references, since rule
+    // values stored by sanitize_text_field() can hold them (e.g. "&lt;").
     function escapeHtml(str) {
       if (str === null || str === undefined) {
         return "";
       }
       return String(str)
-        .replace(/&/g, "&amp;")
+        .replace(/&(?!(?:[a-zA-Z][a-zA-Z0-9]*|#[0-9]+|#[xX][0-9a-fA-F]+);)/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;")
