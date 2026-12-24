@@ -18,8 +18,12 @@ export interface CustomsRule {
 	type: 'percentage' | 'flat';
 	rate: number;
 	amount: number;
-	match_type: 'all';
+	match_type: 'all' | 'hs_code';
 	stacking_mode: 'add';
+	hs_code_pattern?: string;
+	/** Omitted, save_rules() generates one. */
+	rule_id?: string;
+	base_includes?: string[];
 }
 
 /** A rule as CFWC_Settings::save_rules() stores it. */
@@ -66,11 +70,14 @@ export const getRules = async ( page: Page ): Promise< StoredRule[] > => {
  * checkbox as 'no'.
  *
  * Verified by reading the rules back, so a rejected nonce or a no-op save
- * fails here instead of later as a missing fee.
+ * fails here instead of later as a missing fee. Pass `storedLabels` when
+ * sanitize_text_field() changes a label on save (it stores the text after a
+ * lone `<` as entities).
  */
 export const setRules = async (
 	page: Page,
-	rules: CustomsRule[]
+	rules: CustomsRule[],
+	storedLabels?: string[]
 ): Promise< void > => {
 	await page.goto( CUSTOMS_SETTINGS_PATH );
 
@@ -108,5 +115,9 @@ export const setRules = async (
 	expect(
 		stored.map( ruleKey ),
 		'the stored customs rules must be exactly the ones just saved'
-	).toEqual( rules.map( ruleKey ) );
+	).toEqual(
+		rules.map( ( rule, i ) =>
+			ruleKey( { ...rule, label: storedLabels?.[ i ] ?? rule.label } )
+		)
+	);
 };
