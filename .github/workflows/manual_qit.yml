@@ -56,6 +56,15 @@ permissions:
   contents: read
 
 jobs:
+  phpunit-tests:
+    if: contains(inputs.extension-tests, 'All') || contains(inputs.extension-tests, 'Unit')
+    name: PHPUnit tests
+    uses: ./.github/workflows/phpunit_runner.yml
+    with:
+      php-version: ${{ inputs.php-version }}
+      wc-version: ${{ inputs.wc-version }}
+      wp-version: ${{ inputs.wp-version }}
+
   build_project:
     name: Package
     uses: ./.github/workflows/build.yml
@@ -103,8 +112,9 @@ jobs:
   handle-success:
     if: |
       always() &&
-      (needs.qit-tests.result == 'success' || needs.qit-tests.result == 'skipped')
-    needs: qit-tests
+      (needs.qit-tests.result == 'success' || needs.qit-tests.result == 'skipped') &&
+      (needs.phpunit-tests.result == 'success' || needs.phpunit-tests.result == 'skipped')
+    needs: [ phpunit-tests, qit-tests ]
     name: Handle success
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -118,7 +128,7 @@ jobs:
 
   handle-cancelled:
     if: cancelled()
-    needs: qit-tests
+    needs: [ phpunit-tests, qit-tests ]
     name: Handle cancellation
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -132,7 +142,7 @@ jobs:
 
   handle-error:
     if: failure()
-    needs: qit-tests
+    needs: [ phpunit-tests, qit-tests ]
     name: Handle failure
     runs-on: ubuntu-latest
     timeout-minutes: 5

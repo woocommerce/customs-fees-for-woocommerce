@@ -1,0 +1,115 @@
+name: PHPUnit Runner
+
+# Reusable runner for the plugin PHPUnit suite (tests/Unit). Provisions the
+# same environment contributors use locally by running `composer test`, which
+# health-checks and repairs the Docker MariaDB + WP/WC test env via
+# tests/bin/*.sh before invoking PHPUnit. Called from phpunit.yml (pull
+# requests), merge_to_trunk.yml, cron_qit.yml and manual_qit.yml.
+
+# Least privilege: checkout plus a read of the public woocommerce releases
+# endpoint is all this runner needs.
+permissions:
+  contents: read
+
+on:
+  workflow_call:
+    inputs:
+      php-version:
+        description: 'PHP version to run the suite on.'
+        type: string
+        default: '8.3'
+      wc-version:
+        description: 'WooCommerce version to test against: `latest`, `nightly`, or a git tag/branch of woocommerce/woocommerce.'
+        type: string
+        default: 'latest'
+      wp-version:
+        description: 'WordPress version to install: `latest` or a specific version number.'
+        type: string
+        default: 'latest'
+
+jobs:
+  phpunit:
+    name: PHPUnit (PHP ${{ inputs.php-version }}, WC ${{ inputs.wc-version }}, WP ${{ inputs.wp-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
+        with:
+          php-version: ${{ inputs.php-version }}
+          extensions: mysqli
+          coverage: none
+          tools: composer:v2
+
+      - name: Install subversion
+        run: command -v svn >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq subversion; }
+
+      # Every dependency is public (composer.json has no private repository),
+      # so this step needs no secret and is safe on fork pull requests.
+      # setup-php already gives composer the read-only workflow token, which
+      # only lifts GitHub's anonymous API rate limit for the zipball downloads.
+      # If a private dependency is ever added, it needs an org secret here, and
+      # phpunit.yml must then skip fork pull requests.
+      - name: Install plugin composer dependencies
+        run: composer install --no-interaction --no-progress
+
+      # Resolve the WooCommerce ref with an authenticated API call: the
+      # install script's own fallback queries the GitHub API anonymously,
+      # which is rate-limited per IP and flaky on shared runners.
+      - name: Resolve WooCommerce version
+        id: wc
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Expand the input from an env var, never inline ${{ }} inside run:
+          # wc-version is free text from workflow_dispatch, and inline
+          # expansion happens before the shell parses (script injection).
+          WC_INPUT: ${{ inputs.wc-version }}
+        run: |
+          case "$WC_INPUT" in
+            ''|latest|stable) ref="$(gh api repos/woocommerce/woocommerce/releases/latest --jq .tag_name)" ;;
+            nightly) ref="trunk" ;;
+            *) ref="$WC_INPUT" ;;
+          esac
+          echo "Resolved WooCommerce ref: $ref"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          if [[ "$ref" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-.+)?$ ]]; then echo "release=true" >> "$GITHUB_OUTPUT"; fi
+
+      # Cloning WooCommerce and running its composer install is most of a cold
+      # run. A release tag never changes, so the built tree is cached per tag.
+      # Any other ref (nightly = trunk, a branch) can move, so it is always
+      # fetched fresh.
+      # The WordPress side is cheap and is always provisioned by `composer test`.
+      - name: Cache WooCommerce test tree
+        if: steps.wc.outputs.release == 'true'
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: /tmp/woocommerce
+          key: wc-test-tree-${{ runner.os }}-php${{ inputs.php-version }}-${{ steps.wc.outputs.ref }}-${{ hashFiles('tests/bin/test-env.sha256') }}
+
+      - name: Run PHPUnit suite
+        env:
+          WC_VERSION: ${{ steps.wc.outputs.ref }}
+          # One job tests one version, so keep the tree where the cache step
+          # above restores it instead of the per-version folder test-config.sh
+          # would pick for a pinned WC_VERSION.
+          WC_CLONE_DIR: /tmp/woocommerce
+          EXPECTED_WP_VERSION: ${{ (inputs.wp-version != 'latest' && inputs.wp-version != 'stable') && inputs.wp-version || '' }}
+          TESTDOX: '0'
+        run: composer test
+
+      # Multisite-only tests skip themselves in the run above.
+      - name: Run PHPUnit suite (multisite)
+        env:
+          WC_VERSION: ${{ steps.wc.outputs.ref }}
+          WC_CLONE_DIR: /tmp/woocommerce
+          EXPECTED_WP_VERSION: ${{ (inputs.wp-version != 'latest' && inputs.wp-version != 'stable') && inputs.wp-version || '' }}
+          TESTDOX: '0'
+          WP_MULTISITE: '1'
+        run: composer test
+
+      - name: Show setup log on failure
+        if: failure()
+        run: tail -100 "${TMPDIR:-/tmp}"/wc-test-setup-*.log 2>/dev/null || true

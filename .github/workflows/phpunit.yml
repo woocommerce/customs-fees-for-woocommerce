@@ -1,0 +1,44 @@
+name: PHPUnit
+
+# Runs the PHPUnit suite on every pull request to trunk. The suite itself
+# lives in the reusable phpunit_runner.yml, shared with the merge, cron and
+# manual workflows.
+
+on:
+  pull_request:
+    branches:
+      - trunk
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Needs no repository secrets (every composer dependency is public), so it
+  # also runs on pull requests from forks.
+  phpunit-tests:
+    name: PHPUnit tests
+    uses: ./.github/workflows/phpunit_runner.yml
+
+  # The check to make required on trunk. The job above reports as
+  # "PHPUnit tests / PHPUnit (PHP 8.3, WC latest, WP latest)", a name that
+  # changes whenever a runner default does, and a required check under an old
+  # name leaves every pull request waiting forever. This job always reports as
+  # "PHPUnit result": it passes when the suite passed or was skipped, and fails
+  # otherwise, the same as the sibling extensions.
+  phpunit-result:
+    name: PHPUnit result
+    needs: phpunit-tests
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the PHPUnit suite result
+        env:
+          RESULT: ${{ needs.phpunit-tests.result }}
+        run: |
+          echo "PHPUnit tests: $RESULT"
+          [ "$RESULT" = success ] || [ "$RESULT" = skipped ]
