@@ -6,11 +6,21 @@ import { ensureTaxesEnabled } from '../utils/provisioning';
 import { expectSettingsSaved, saveButton } from '../utils/wc-settings';
 import {
 	CUSTOMS_SETTINGS_PATH,
+	IMPORT_DUTY_RULE,
 	getRules,
 	setRules,
 } from '../utils/customs-rules';
 
 const RULE_LABEL = 'E2E Settings Rule';
+
+// Values a shop manager can store (sanitize_text_field() keeps quotes) that
+// would add a data-audit-cfwc attribute if admin.js put them into an HTML
+// attribute unescaped.
+const QUOTED_RULE = {
+	label: 'x" data-audit-cfwc="LABEL',
+	hs_code_pattern: '61" data-audit-cfwc="HS',
+	rule_id: 'rid" data-audit-cfwc="RID',
+};
 
 // Shown in the rules table when no rule is saved (rules-section.php).
 const EMPTY_RULES_TEXT =
@@ -112,6 +122,55 @@ test.describe( 'Customs rules editor', () => {
 		await expect( page.locator( '#cfwc-rules-tbody' ) ).toContainText(
 			RULE_LABEL
 		);
+		expectNoAdminJsErrors();
+	} );
+
+	test( 'rule values with quotes stay inside the editor inputs', async ( {
+		page,
+	} ) => {
+		await setRules( page, [
+			{
+				...IMPORT_DUTY_RULE,
+				match_type: 'hs_code',
+				label: QUOTED_RULE.label,
+				hs_code_pattern: QUOTED_RULE.hs_code_pattern,
+				rule_id: QUOTED_RULE.rule_id,
+			},
+			IMPORT_DUTY_RULE,
+		] );
+
+		const expectNoAdminJsErrors = watchAdminJsErrors( page );
+		await page.goto( CUSTOMS_SETTINGS_PATH );
+		await expectNoPhpErrors( page );
+		const injected = page.locator( '[data-audit-cfwc]' );
+
+		// Edit row of the quoted rule: each value stays in its input, whole.
+		await page.locator( '.cfwc-edit-rule[data-index="0"]' ).click();
+		const editor = page.locator( 'tr.cfwc-rule-editing' );
+		await expect( editor ).toBeVisible();
+		await expect( editor.locator( '[data-field="label"]' ) ).toHaveValue(
+			QUOTED_RULE.label
+		);
+		await expect(
+			editor.locator( '[data-field="hs_code_pattern"]' )
+		).toHaveValue( QUOTED_RULE.hs_code_pattern );
+		await expect( editor.locator( '[data-field="rule_id"]' ) ).toHaveValue(
+			QUOTED_RULE.rule_id
+		);
+		await expect( injected ).toHaveCount( 0 );
+
+		// Edit row of the other rule: the quoted rule_id reaches it through
+		// the "base includes" option list.
+		await page.goto( CUSTOMS_SETTINGS_PATH );
+		await page.locator( '.cfwc-edit-rule[data-index="1"]' ).click();
+		await expect( editor ).toBeVisible();
+		const options = editor.locator(
+			'select[data-field="base_includes"] option'
+		);
+		await expect( options ).toHaveCount( 1 );
+		await expect( options ).toHaveAttribute( 'value', QUOTED_RULE.rule_id );
+		await expect( options ).toHaveText( QUOTED_RULE.label );
+		await expect( injected ).toHaveCount( 0 );
 		expectNoAdminJsErrors();
 	} );
 } );

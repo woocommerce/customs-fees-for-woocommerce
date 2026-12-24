@@ -18,8 +18,11 @@ export interface CustomsRule {
 	type: 'percentage' | 'flat';
 	rate: number;
 	amount: number;
-	match_type: 'all';
+	match_type: 'all' | 'hs_code';
 	stacking_mode: 'add';
+	hs_code_pattern?: string;
+	/** Omitted, save_rules() generates one. */
+	rule_id?: string;
 }
 
 /** A rule as CFWC_Settings::save_rules() stores it. */
