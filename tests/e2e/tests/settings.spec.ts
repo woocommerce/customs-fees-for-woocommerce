@@ -125,7 +125,7 @@ test.describe( 'Customs rules editor', () => {
 		expectNoAdminJsErrors();
 	} );
 
-	test( 'rule values with quotes stay inside the editor inputs', async ( {
+	test( 'rule values with quotes stay inside the editor inputs and the rules table', async ( {
 		page,
 	} ) => {
 		await setRules( page, [
@@ -136,7 +136,9 @@ test.describe( 'Customs rules editor', () => {
 				hs_code_pattern: QUOTED_RULE.hs_code_pattern,
 				rule_id: QUOTED_RULE.rule_id,
 			},
-			IMPORT_DUTY_RULE,
+			// Depends on the quoted rule, so its rule_id and label reach this
+			// rule's "base includes" list and its dependency badge title.
+			{ ...IMPORT_DUTY_RULE, base_includes: [ QUOTED_RULE.rule_id ] },
 		] );
 
 		const expectNoAdminJsErrors = watchAdminJsErrors( page );
@@ -159,9 +161,20 @@ test.describe( 'Customs rules editor', () => {
 		);
 		await expect( injected ).toHaveCount( 0 );
 
+		// Cancel re-renders the table in admin.js (the first one is PHP's).
+		await editor.locator( '.cfwc-cancel-edit' ).click();
+		await expect( editor ).toHaveCount( 0 );
+		const rows = page.locator( '#cfwc-rules-tbody tr.cfwc-rule-row' );
+		await expect( rows.nth( 0 ) ).toContainText(
+			`HS: ${ QUOTED_RULE.hs_code_pattern }`
+		);
+		await expect(
+			rows.nth( 1 ).locator( '.cfwc-rule-badge--dependency' )
+		).toHaveAttribute( 'title', QUOTED_RULE.label );
+		await expect( injected ).toHaveCount( 0 );
+
 		// Edit row of the other rule: the quoted rule_id reaches it through
 		// the "base includes" option list.
-		await page.goto( CUSTOMS_SETTINGS_PATH );
 		await page.locator( '.cfwc-edit-rule[data-index="1"]' ).click();
 		await expect( editor ).toBeVisible();
 		const options = editor.locator(
@@ -171,6 +184,59 @@ test.describe( 'Customs rules editor', () => {
 		await expect( options ).toHaveAttribute( 'value', QUOTED_RULE.rule_id );
 		await expect( options ).toHaveText( QUOTED_RULE.label );
 		await expect( injected ).toHaveCount( 0 );
+		await editor.locator( '.cfwc-cancel-edit' ).click();
+		expectNoAdminJsErrors();
+	} );
+
+	test( 'labels stored with entities keep the hidden rules JSON intact', async ( {
+		page,
+	} ) => {
+		// sanitize_text_field() stores the text after a lone `<` as entities.
+		// Decoded back by the browser, the &quot; would end the JSON string:
+		// the first label breaks the JSON, the second rewrites the rate.
+		const labels = [
+			'Duty < 800 "fast"',
+			'a < ", "rate":"<img data-audit-cfwc=RATE//',
+		];
+		const storedLabels = [
+			'Duty &lt; 800 &quot;fast&quot;',
+			'a &lt; &quot;, &quot;rate&quot;:&quot;&lt;img data-audit-cfwc=RATE//',
+		];
+		await setRules(
+			page,
+			labels.map( ( label ) => ( { ...IMPORT_DUTY_RULE, label, rate: 7 } ) ),
+			storedLabels
+		);
+
+		const expectNoAdminJsErrors = watchAdminJsErrors( page );
+		await page.goto( CUSTOMS_SETTINGS_PATH );
+		await expectNoPhpErrors( page );
+
+		const parsed = JSON.parse(
+			await page.locator( '#cfwc_rules' ).inputValue()
+		);
+		expect( parsed.map( ( r: { rate: number } ) => r.rate ) ).toEqual( [
+			7, 7,
+		] );
+
+		// Edit and Cancel on each rule show the label as typed and re-render
+		// the table in admin.js with no injected markup.
+		const editor = page.locator( 'tr.cfwc-rule-editing' );
+		const rows = page.locator( '#cfwc-rules-tbody tr.cfwc-rule-row' );
+		for ( const [ index, label ] of labels.entries() ) {
+			await page
+				.locator( `.cfwc-edit-rule[data-index="${ index }"]` )
+				.click();
+			await expect( editor.locator( '[data-field="label"]' ) ).toHaveValue(
+				label
+			);
+			await editor.locator( '.cfwc-cancel-edit' ).click();
+			await expect( rows.nth( index ).locator( 'td' ).first() ).toHaveText(
+				label
+			);
+			await expect( rows.nth( index ) ).toContainText( '7%' );
+		}
+		await expect( page.locator( '[data-audit-cfwc]' ) ).toHaveCount( 0 );
 		expectNoAdminJsErrors();
 	} );
 } );
