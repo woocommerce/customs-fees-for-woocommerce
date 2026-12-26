@@ -93,6 +93,10 @@ class Override_Stacking_Test extends \WC_Unit_Test_Case {
 				array( self::rule( 'general', 'override', 5 ), self::rule( 'specific', 'override', 5, array( 'category_ids' => array( 1 ) ) ) ),
 				array( 'specific' ),
 			),
+			'two overrides, equal priority: the origin does not count, saved first wins' => array(
+				array( self::rule( 'any origin', 'override', 0 ), self::rule( 'from China', 'override', 0, $from_china ) ),
+				array( 'any origin' ),
+			),
 			'docs example: three overrides, highest wins' => array(
 				array( self::rule( 'one', 'override', 1 ), self::rule( 'ten', 'override', 10 ), self::rule( 'thirty', 'override', 30 ) ),
 				array( 'thirty' ),

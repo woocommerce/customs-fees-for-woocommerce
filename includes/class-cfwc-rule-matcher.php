@@ -40,6 +40,11 @@ class CFWC_Rule_Matcher {
 	const STACK_EXCLUSIVE = 'exclusive'; // Only this rule applies.
 
 	/**
+	 * EU member countries (as of 2024).
+	 */
+	private const EU_COUNTRIES = array( 'AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE' );
+
+	/**
 	 * Rule IDs that matched the cart item but were removed by stacking modes
 	 * (override/exclusive) during the most recent find_matching_rules() call.
 	 *
@@ -195,37 +200,6 @@ class CFWC_Rule_Matcher {
 	 * @return bool True if countries match.
 	 */
 	private function check_country_match( $rule, $from_country, $to_country ) {
-		// EU member countries (as of 2024).
-		$eu_countries = array(
-			'AT',
-			'BE',
-			'BG',
-			'HR',
-			'CY',
-			'CZ',
-			'DK',
-			'EE',
-			'FI',
-			'FR',
-			'DE',
-			'GR',
-			'HU',
-			'IE',
-			'IT',
-			'LV',
-			'LT',
-			'LU',
-			'MT',
-			'NL',
-			'PL',
-			'PT',
-			'RO',
-			'SK',
-			'SI',
-			'ES',
-			'SE',
-		);
-
 		// Handle backward compatibility - 'country' field is the destination.
 		$rule_from = $rule['from_country'] ?? $rule['origin_country'] ?? '';
 		$rule_to   = $rule['to_country'] ?? $rule['country'] ?? '';
@@ -236,7 +210,7 @@ class CFWC_Rule_Matcher {
 			$from_match = true; // Any origin.
 		} elseif ( 'EU' === $rule_from ) {
 			// Check if origin is an EU country.
-			$from_match = in_array( $from_country, $eu_countries, true );
+			$from_match = in_array( $from_country, self::EU_COUNTRIES, true );
 		} else {
 			$from_match = ( $rule_from === $from_country );
 		}
@@ -247,7 +221,7 @@ class CFWC_Rule_Matcher {
 			$to_match = true; // Any destination.
 		} elseif ( 'EU' === $rule_to ) {
 			// Check if destination is an EU country.
-			$to_match = in_array( $to_country, $eu_countries, true );
+			$to_match = in_array( $to_country, self::EU_COUNTRIES, true );
 		} else {
 			$to_match = ( $rule_to === $to_country );
 		}
@@ -463,8 +437,12 @@ class CFWC_Rule_Matcher {
 	 * An exclusive rule is the only rule that applies. Otherwise the first
 	 * override rule replaces every rule with a lower or equal priority, and
 	 * rules with a higher priority stay. Equal priorities count because 0 is
-	 * the default, so the result does not depend on the order the rules were
-	 * saved in.
+	 * the default priority.
+	 *
+	 * Of several override rules with the same priority, the first in the sort
+	 * order wins: the one with the higher calculate_specificity() score, then
+	 * the one saved first. The score does not count the origin of a rule that
+	 * has a destination.
 	 *
 	 * @since 1.1.4
 	 * @since 1.4.1 An override rule replaces lower and equal priorities; before, it replaced the rules sorted ahead of it.
@@ -507,71 +485,84 @@ class CFWC_Rule_Matcher {
 	/**
 	 * Whether the override change in 1.4.1 can change the fee of a product.
 	 *
-	 * For each country pair named in the rules, compares every override rule
-	 * with every other rule there. The two results are the same only when the
-	 * other rule has the same priority and sorts before the override, or when an
-	 * exclusive rule for all products applies. Products are not checked, so
-	 * two category or HS code rules count as a possible match.
+	 * Compares every override rule with every other rule that can match the
+	 * same countries. The two results are the same only when the other rule has
+	 * the same priority and sorts before the override. The check is simple on
+	 * purpose, so the answer can also be true when no fee changes: products are
+	 * not checked, and neither are exclusive rules that apply instead.
 	 *
 	 * @internal
 	 *
 	 * @since 1.4.1
-	 * @param mixed $rules Rules as stored in cfwc_rules.
+	 * @param mixed $rules Rules as stored in cfwc_rules. Broken rules are skipped.
 	 * @return bool
 	 */
 	public static function override_change_affects( $rules ) {
-		$matcher = new self();
-		$rules   = array_filter( (array) $rules, 'is_array' );
-		$origins = array();
-		$dests   = array();
-		// ZZ stands for a country that no rule names, MT for an EU country.
-		$stand_ins = array(
-			''   => 'ZZ',
-			'EU' => 'MT',
-		);
-		foreach ( $rules as $rule ) {
-			$from      = $rule['from_country'] ?? $rule['origin_country'] ?? '';
-			$to        = $rule['to_country'] ?? $rule['country'] ?? '';
-			$origins[] = $stand_ins[ $from ] ?? $from;
-			$dests[]   = $stand_ins[ $to ] ?? $to;
+		$rules = array_values( (array) $rules );
+		if ( ! in_array( self::STACK_OVERRIDE, array_column( $rules, 'stacking_mode' ), true ) ) {
+			return false;
 		}
 
-		foreach ( array_unique( $dests ) as $to ) {
-			foreach ( array_unique( $origins ) as $from ) {
-				$others    = array();
-				$overrides = array();
-				foreach ( $rules as $i => $rule ) {
-					if ( ! $matcher->check_country_match( $rule, $from, $to ) ) {
-						continue;
-					}
-					$mode = $rule['stacking_mode'] ?? self::STACK_ADD;
-					if ( self::STACK_EXCLUSIVE === $mode ) {
-						if ( self::MATCH_ALL === ( $rule['match_type'] ?? self::MATCH_ALL ) ) {
-							continue 2; // This rule alone applies, as before.
-						}
-						continue;
-					}
-					if ( self::STACK_OVERRIDE === $mode ) {
-						$overrides[ $i ] = $rule;
-					}
-					// A rule with a zero rate or amount adds no fee.
-					if ( (float) ( 'percentage' === ( $rule['type'] ?? '' ) ? ( $rule['rate'] ?? 0 ) : ( $rule['amount'] ?? 0 ) ) > 0 ) {
-						$others[ $i ] = $rule;
-					}
+		$scopes    = array();
+		$overrides = array();
+		$others    = array();
+		foreach ( $rules as $i => $rule ) {
+			if ( ! is_array( $rule ) ) {
+				continue;
+			}
+			$from = $rule['from_country'] ?? $rule['origin_country'] ?? '';
+			$to   = $rule['to_country'] ?? $rule['country'] ?? '';
+			if ( ! is_string( $from ) || ! is_string( $to ) || ! is_string( $rule['hs_code_pattern'] ?? '' ) ) {
+				continue;
+			}
+			$mode = $rule['stacking_mode'] ?? self::STACK_ADD;
+			if ( self::STACK_EXCLUSIVE === $mode ) {
+				continue;
+			}
+			$scopes[ $i ] = array( $from, $to );
+			if ( self::STACK_OVERRIDE === $mode ) {
+				$overrides[ $i ] = $rule;
+			}
+			// A rule with a zero rate or amount adds no fee.
+			if ( (float) ( 'percentage' === ( $rule['type'] ?? '' ) ? ( $rule['rate'] ?? 0 ) : ( $rule['amount'] ?? 0 ) ) > 0 ) {
+				$others[ $i ] = $rule;
+			}
+		}
+
+		$matcher = new self();
+		foreach ( $overrides as $i => $override ) {
+			foreach ( $others as $j => $other ) {
+				$from = self::common_countries( $scopes[ $i ][0], $scopes[ $j ][0] );
+				$to   = self::common_countries( $scopes[ $i ][1], $scopes[ $j ][1] );
+				if ( $i === $j || null === $from || null === $to ) {
+					continue;
 				}
-				foreach ( $overrides as $i => $override ) {
-					foreach ( array_diff_key( $others, array( $i => 0 ) ) as $j => $other ) {
-						$order       = $matcher->sort_by_priority( $other, $override );
-						$sorts_first = $order < 0 || ( 0 === $order && $j < $i );
-						if ( isset( $overrides[ $j ] ) || ! $sorts_first || (int) ( $other['priority'] ?? 0 ) !== (int) ( $override['priority'] ?? 0 ) ) {
-							return true;
-						}
-					}
+				if ( isset( $overrides[ $j ] ) || (int) ( $other['priority'] ?? 0 ) !== (int) ( $override['priority'] ?? 0 ) ) {
+					return true;
+				}
+				$order = $matcher->sort_by_priority( $other, $override );
+				if ( $order > 0 || ( 0 === $order && $j > $i ) ) {
+					return true;
 				}
 			}
 		}
 
 		return false;
+	}
+
+	/**
+	 * The countries that two rule country values have in common.
+	 *
+	 * @since 1.4.1
+	 * @param string $a Country code, EU, or '' for any country.
+	 * @param string $b Country code, EU, or '' for any country.
+	 * @return string|null The narrower value, or null when they have no country in common.
+	 */
+	private static function common_countries( $a, $b ) {
+		if ( $a === $b || '' === $b || ( 'EU' === $b && in_array( $a, self::EU_COUNTRIES, true ) ) ) {
+			return $a;
+		}
+		return '' === $a || ( 'EU' === $a && in_array( $b, self::EU_COUNTRIES, true ) ) ? $b : null;
 	}
 
 	/**
