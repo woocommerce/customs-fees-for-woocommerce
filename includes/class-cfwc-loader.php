@@ -271,7 +271,16 @@ class CFWC_Loader {
 
 		// Each fee carries its own breakdown for display and order meta.
 		foreach ( $this->get_cart_fee_args( $fees ) as $fee_args ) {
-			$cart->fees_api()->add_fee( $fee_args );
+			$added = $cart->fees_api()->add_fee( $fee_args );
+			if ( is_wp_error( $added ) ) {
+				// The shopper is not charged this amount, so leave a trace in the logs of every store.
+				wc_get_logger()->error(
+					sprintf( 'The fee "%1$s" of %2$s was not added to the cart: %3$s', $fee_args['name'], $fee_args['amount'], $added->get_error_message() ),
+					array( 'source' => 'customs-fees' )
+				);
+				continue;
+			}
+
 			$this->debug_log(
 				'Added Customs Fee',
 				array(
@@ -286,17 +295,18 @@ class CFWC_Loader {
 	/**
 	 * Whether the cart already has a fee that this plugin adds.
 	 *
-	 * A fee restored from an order has no breakdown, only the id that WooCommerce makes from its name.
+	 * A fee restored from an order has no breakdown, only its name and the id that WooCommerce makes from it.
 	 *
 	 * @since 1.4.1
 	 * @param WC_Cart $cart Cart object.
 	 * @return bool
 	 */
 	private function has_customs_fee( $cart ) {
-		$ids = array_map( 'sanitize_title', self::get_customs_fee_names() );
+		$fee_id = sanitize_title( self::get_fee_name() );
 
 		foreach ( $cart->fees_api()->get_fees() as $id => $fee ) {
-			if ( isset( $fee->cfwc_breakdown ) || in_array( (string) $id, $ids, true ) ) {
+			$is_restored = sanitize_title( $fee->name ) === (string) $id && self::is_customs_fee_name( $fee->name );
+			if ( isset( $fee->cfwc_breakdown ) || $fee_id === (string) $id || $is_restored ) {
 				return true;
 			}
 		}
@@ -331,7 +341,7 @@ class CFWC_Loader {
 			$amounts[ $group ]  = ( $amounts[ $group ] ?? 0.0 ) + $amount;
 		}
 
-		if ( count( $groups ) < 2 || min( $amounts ) < 0 ) {
+		if ( ! wc_tax_enabled() || ! $groups || min( $amounts ) < 0 ) {
 			return array( $this->combine_fees( $fees ) );
 		}
 
@@ -341,24 +351,33 @@ class CFWC_Loader {
 			$groups = array( $untaxed => $groups[ $untaxed ] ) + $groups;
 		}
 
-		// An entry of zero needs no fee of its own.
-		$first            = array_key_first( $groups );
-		$groups[ $first ] = array_merge( $groups[ $first ], $free );
-
+		$several       = count( $groups ) > 1;
 		$several_taxed = count( $groups ) - (int) isset( $groups[ $untaxed ] ) > 1;
+		$first         = array_key_first( $groups );
 		$fee_args      = array();
 
 		foreach ( $groups as $group => $group_fees ) {
 			$args = $this->combine_fees( $group_fees );
-			if ( $untaxed !== $group ) {
+
+			if ( $several && $untaxed !== $group ) {
 				$args['tax_class'] = substr( $group, strlen( CFWC_Calculator::get_tax_group( true ) ) );
 				$args['name']      = $several_taxed ? self::get_tax_class_fee_name( $args['tax_class'] ) : self::get_taxable_fee_name();
-				// Tax class names can repeat, so the id comes from the slug: WooCommerce drops a fee with a known id.
-				$args['id'] = sanitize_title( self::get_fee_name() . '-' . $group );
+				// WooCommerce cuts an id made from the name at 200 characters and drops a fee with a known id.
+				$args['id'] = 'cfwc-' . $group;
 			}
-			// The order meta lists the entries of all fees.
-			$args['cfwc_full_breakdown'] = $fees;
-			$fee_args[]                  = $args;
+
+			if ( $several ) {
+				// The order meta lists the entries of all fees.
+				$args['cfwc_full_breakdown'] = $fees;
+				$args['cfwc_is_first']       = $first === $group;
+			}
+
+			// The first fee also lists the entries of zero, which have no effect on its tax.
+			if ( $free && $first === $group ) {
+				$args['cfwc_breakdown'] = $several ? array_merge( $group_fees, $free ) : $fees;
+			}
+
+			$fee_args[] = $args;
 		}
 
 		return $fee_args;
@@ -397,21 +416,30 @@ class CFWC_Loader {
 	}
 
 	/**
-	 * Every name this plugin can give to a cart fee.
+	 * Whether a name is one that this plugin gives to a cart fee.
+	 *
+	 * Any text is accepted in place of the tax class name, because the store can rename or delete
+	 * the class after the order that a fee is restored from.
 	 *
 	 * @internal
 	 *
 	 * @since 1.4.1
-	 * @return string[]
+	 * @param string $name Fee name.
+	 * @return bool
 	 */
-	public static function get_customs_fee_names() {
-		$names = array( self::get_fee_name(), self::get_taxable_fee_name() );
-
-		foreach ( array_merge( array( '' ), WC_Tax::get_tax_class_slugs() ) as $tax_class ) {
-			$names[] = self::get_tax_class_fee_name( $tax_class );
+	public static function is_customs_fee_name( $name ) {
+		$name = (string) $name;
+		if ( self::get_fee_name() === $name || self::get_taxable_fee_name() === $name ) {
+			return true;
 		}
 
-		return $names;
+		$parts  = explode( "\n", self::format_tax_class_fee_name( "\n" ), 2 );
+		$before = $parts[0];
+		$after  = $parts[1] ?? '';
+
+		return strlen( $name ) > strlen( $before . $after )
+			&& 0 === strpos( $name, $before )
+			&& ( '' === $after || substr( $name, -strlen( $after ) ) === $after );
 	}
 
 	/**
@@ -451,6 +479,17 @@ class CFWC_Loader {
 			}
 		}
 
+		return self::format_tax_class_fee_name( $class_name );
+	}
+
+	/**
+	 * Put a tax class name into the name of a taxed fee.
+	 *
+	 * @since 1.4.1
+	 * @param string $class_name Tax class name.
+	 * @return string
+	 */
+	private static function format_tax_class_fee_name( $class_name ) {
 		/* translators: 1: Fee name, "Customs & Import Fees". 2: Tax class name, such as "Reduced rate". */
 		return sprintf( __( '%1$s (%2$s)', 'customs-fees-for-woocommerce' ), self::get_fee_name(), $class_name );
 	}

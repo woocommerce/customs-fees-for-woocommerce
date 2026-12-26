@@ -247,6 +247,95 @@ class Tax_Group_Fees_Test extends \WC_Unit_Test_Case {
 	}
 
 	/**
+	 * @testdox The tax setting of an entry of zero does not change the tax of the other entries.
+	 */
+	public function test_zero_entry_does_not_change_the_tax(): void {
+		$duty = array( 'Duty', 20, false );
+		$zero = array( 'Zero', 0, true );
+
+		$this->filter_entries( array( $duty, $zero, array( 'Handling', 5, true, 'reduced-rate' ) ) );
+		$cart = $this->calculate( $this->mixed_rules() );
+		$fees = $cart->get_fees();
+		$this->assertSame( 0.35, (float) $cart->get_fee_tax() );
+		$this->assertSame( array( 'Duty', 'Zero' ), wp_list_pluck( $fees['customs-import-fees']->cfwc_breakdown, 'label' ) );
+
+		$this->filter_entries( array( $duty, $zero ) );
+		$cart = $this->calculate( $this->mixed_rules() );
+		$this->assertCount( 1, $cart->get_fees() );
+		$this->assertSame( 0.0, (float) $cart->get_fee_tax() );
+	}
+
+	/**
+	 * @testdox Gives one fee when taxes are off, also for rules with different labels.
+	 */
+	public function test_taxes_off_gives_one_fee(): void {
+		update_option( 'woocommerce_calc_taxes', 'no' );
+		$fees = $this->calculate( $this->mixed_rules() )->get_fees();
+
+		$this->assertSame( array( 'customs-import-fees' ), array_keys( $fees ) );
+		$this->assertCount( 3, $fees['customs-import-fees']->cfwc_breakdown );
+	}
+
+	/**
+	 * @testdox Charges every fee when the translated fee name is longer than WordPress allows in an id.
+	 */
+	public function test_long_translated_name_loses_no_fee(): void {
+		add_filter(
+			'gettext_customs-fees-for-woocommerce',
+			fn ( $translation, $text ) => self::FEE_NAME === $text ? str_repeat( 'ค่าธรรมเนียมศุลกากร', 3 ) : $translation,
+			10,
+			2
+		);
+		$cart = $this->calculate(
+			array(
+				$this->flat_rule( 'A', 40, false ),
+				$this->flat_rule( 'B', 35, true ),
+				$this->flat_rule( 'C', 25, true, 'reduced-rate' ),
+			)
+		);
+
+		$this->assertCount( 3, $cart->get_fees() );
+		$this->assertSame( 100.0, (float) $cart->get_fee_total() );
+	}
+
+	/**
+	 * @testdox Logs an error when WooCommerce does not accept a fee.
+	 */
+	public function test_rejected_fee_is_logged(): void {
+		add_action(
+			'woocommerce_cart_calculate_fees',
+			fn ( $cart ) => $cart->fees_api()->add_fee(
+				array(
+					'id'     => 'cfwc-taxed-reduced-rate',
+					'name'   => 'Other',
+					'amount' => 1,
+				)
+			),
+			1
+		);
+		$logger = $this->createMock( \WC_Logger_Interface::class );
+		$logger->expects( $this->atLeastOnce() )->method( 'error' )->with( $this->stringContains( '(taxable)' ) );
+		add_filter( 'woocommerce_logging_class', fn () => $logger );
+
+		$this->calculate( $this->mixed_rules() );
+	}
+
+	/**
+	 * @testdox Prints the HTML id of the breakdown once in a cart with several fees.
+	 */
+	public function test_breakdown_html_id_is_printed_once(): void {
+		$all_taxed = array( $this->flat_rule( 'A', 10, true ), $this->flat_rule( 'B', 20, true, 'reduced-rate' ) );
+
+		foreach ( array( $this->mixed_rules(), $all_taxed, array( $this->flat_rule( 'A', 10, true ) ) ) as $rules ) {
+			$html = '';
+			foreach ( $this->calculate( $rules )->get_fees() as $fee ) {
+				$html .= apply_filters( 'woocommerce_cart_totals_fee_html', 'default', $fee );
+			}
+			$this->assertSame( 1, substr_count( $html, 'id="cfwc_fees_breakdown"' ) );
+		}
+	}
+
+	/**
 	 * @testdox Adds nothing beside a customs fee that is already on the cart, such as one restored for a renewal.
 	 *
 	 * @dataProvider provide_restored_names
@@ -271,6 +360,7 @@ class Tax_Group_Fees_Test extends \WC_Unit_Test_Case {
 			'only or untaxed fee' => array( self::FEE_NAME ),
 			'taxed fee'           => array( self::FEE_NAME . ' (taxable)' ),
 			'fee of a tax class'  => array( self::FEE_NAME . ' (Reduced rate)' ),
+			'renamed tax class'   => array( self::FEE_NAME . ' (Old class name)' ),
 		);
 	}
 
@@ -278,9 +368,20 @@ class Tax_Group_Fees_Test extends \WC_Unit_Test_Case {
 	 * @testdox A fee of another plugin with a similar name does not stop the customs fees.
 	 */
 	public function test_similar_fee_of_another_plugin_does_not_block(): void {
-		$this->restore_fee( self::FEE_NAME . ' (courier)' );
+		$this->restore_fee( self::FEE_NAME . ' by courier' );
+		add_action(
+			'woocommerce_cart_calculate_fees',
+			fn ( $cart ) => $cart->fees_api()->add_fee(
+				array(
+					'id'     => 'courier',
+					'name'   => self::FEE_NAME . ' (courier)',
+					'amount' => 1,
+				)
+			),
+			1
+		);
 
-		$this->assertCount( 3, $this->calculate( $this->mixed_rules() )->get_fees() );
+		$this->assertCount( 4, $this->calculate( $this->mixed_rules() )->get_fees() );
 	}
 
 	/**
@@ -464,12 +565,12 @@ class Tax_Group_Fees_Test extends \WC_Unit_Test_Case {
 	/**
 	 * Replace the calculated entries through the public filter.
 	 *
-	 * @param array $entries Label, amount and taxable flag of each entry.
+	 * @param array $entries Label, amount, taxable flag and optional tax class of each entry.
 	 */
 	private function filter_entries( array $entries ): void {
 		add_filter(
 			'cfwc_calculated_fees',
-			fn () => array_map( fn ( $entry ) => array_combine( array( 'label', 'amount', 'taxable' ), $entry ), $entries )
+			fn () => array_map( fn ( $entry ) => array_combine( array( 'label', 'amount', 'taxable', 'tax_class' ), array_pad( $entry, 4, '' ) ), $entries )
 		);
 	}
 

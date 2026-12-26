@@ -65,7 +65,7 @@ class CFWC_Display {
 	public function customize_fee_display( $cart_totals_fee_html, $fee ) {
 		// Only customize our customs fees.
 		// Check if fee has name property (it's a stdClass from WooCommerce).
-		if ( ! isset( $fee->name ) || ! in_array( $fee->name, CFWC_Loader::get_customs_fee_names(), true ) ) {
+		if ( ! isset( $fee->name ) || ! CFWC_Loader::is_customs_fee_name( $fee->name ) ) {
 			return $cart_totals_fee_html;
 		}
 
@@ -75,7 +75,9 @@ class CFWC_Display {
 		}
 
 		// Build the breakdown display.
-		$html = '<div id="cfwc_fees_breakdown" class="cfwc-fees-breakdown">';
+		// An HTML id must be unique on the page, so only the first of several customs fees has it.
+		$id_attribute = ( $fee->cfwc_is_first ?? true ) ? ' id="cfwc_fees_breakdown"' : '';
+		$html         = '<div' . $id_attribute . ' class="cfwc-fees-breakdown">';
 
 		foreach ( $breakdown as $fee_item ) {
 			$html .= '<div class="cfwc-fee-item">';
@@ -134,7 +136,7 @@ class CFWC_Display {
 		$total = 0.0;
 		$found = false;
 		foreach ( $order->get_fees() as $item ) {
-			if ( in_array( $item->get_name(), CFWC_Loader::get_customs_fee_names(), true ) ) {
+			if ( CFWC_Loader::is_customs_fee_name( $item->get_name() ) ) {
 				$total += (float) $item->get_total();
 				$found  = true;
 			}
@@ -162,7 +164,7 @@ class CFWC_Display {
 	 */
 	public function save_fee_breakdown_to_fee_item( $item, $fee_key, $fee, $order ) {
 		// Only process our customs fees.
-		if ( ! in_array( $fee->name, CFWC_Loader::get_customs_fee_names(), true ) ) {
+		if ( ! CFWC_Loader::is_customs_fee_name( $fee->name ) ) {
 			return;
 		}
 
