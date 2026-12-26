@@ -118,6 +118,7 @@ class Override_Change_Notice_Test extends \WC_Unit_Test_Case {
 			'different destinations'                     => array( array( $add, self::rule( 'override', 9, $to( 'US' ) ) ), false ),
 			'any destination and one country'            => array( array( $add, self::rule( 'override', 9, $to( '' ) ) ), true ),
 			'EU and an EU country'                       => array( array( self::rule( 'add', 5, $to( 'EU' ) ), self::rule( 'override', 9, $to( 'DE' ) ) ), true ),
+			'an EU country and an EU override'           => array( array( self::rule( 'add', 5, $to( 'DE' ) ), self::rule( 'override', 9, $to( 'EU' ) ) ), true ),
 			'EU and another country'                     => array( array( self::rule( 'add', 5, $to( 'EU' ) ), self::rule( 'override', 9, $to( 'GB' ) ) ), false ),
 			'different origins'                          => array( array( self::rule( 'add', 5, $from( 'CN' ) ), self::rule( 'override', 9, $from( 'JP' ) ) ), false ),
 			'override and exclusive rules only'          => array( array( self::rule( 'override', 9 ), self::rule( 'exclusive', 0 ) ), false ),
