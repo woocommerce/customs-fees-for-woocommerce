@@ -505,6 +505,76 @@ class CFWC_Rule_Matcher {
 	}
 
 	/**
+	 * Whether the override change in 1.4.1 can change the fee of a product.
+	 *
+	 * For each country pair named in the rules, compares every override rule
+	 * with every other rule there. The two results are the same only when the
+	 * other rule has the same priority and sorts before the override, or when an
+	 * exclusive rule for all products applies. Products are not checked, so
+	 * two category or HS code rules count as a possible match.
+	 *
+	 * @internal
+	 *
+	 * @since 1.4.1
+	 * @param mixed $rules Rules as stored in cfwc_rules.
+	 * @return bool
+	 */
+	public static function override_change_affects( $rules ) {
+		$matcher = new self();
+		$rules   = array_filter( (array) $rules, 'is_array' );
+		$origins = array();
+		$dests   = array();
+		// ZZ stands for a country that no rule names, MT for an EU country.
+		$stand_ins = array(
+			''   => 'ZZ',
+			'EU' => 'MT',
+		);
+		foreach ( $rules as $rule ) {
+			$from      = $rule['from_country'] ?? $rule['origin_country'] ?? '';
+			$to        = $rule['to_country'] ?? $rule['country'] ?? '';
+			$origins[] = $stand_ins[ $from ] ?? $from;
+			$dests[]   = $stand_ins[ $to ] ?? $to;
+		}
+
+		foreach ( array_unique( $dests ) as $to ) {
+			foreach ( array_unique( $origins ) as $from ) {
+				$others    = array();
+				$overrides = array();
+				foreach ( $rules as $i => $rule ) {
+					if ( ! $matcher->check_country_match( $rule, $from, $to ) ) {
+						continue;
+					}
+					$mode = $rule['stacking_mode'] ?? self::STACK_ADD;
+					if ( self::STACK_EXCLUSIVE === $mode ) {
+						if ( self::MATCH_ALL === ( $rule['match_type'] ?? self::MATCH_ALL ) ) {
+							continue 2; // This rule alone applies, as before.
+						}
+						continue;
+					}
+					if ( self::STACK_OVERRIDE === $mode ) {
+						$overrides[ $i ] = $rule;
+					}
+					// A rule with a zero rate or amount adds no fee.
+					if ( (float) ( 'percentage' === ( $rule['type'] ?? '' ) ? ( $rule['rate'] ?? 0 ) : ( $rule['amount'] ?? 0 ) ) > 0 ) {
+						$others[ $i ] = $rule;
+					}
+				}
+				foreach ( $overrides as $i => $override ) {
+					foreach ( array_diff_key( $others, array( $i => 0 ) ) as $j => $other ) {
+						$order       = $matcher->sort_by_priority( $other, $override );
+						$sorts_first = $order < 0 || ( 0 === $order && $j < $i );
+						if ( isset( $overrides[ $j ] ) || ! $sorts_first || (int) ( $other['priority'] ?? 0 ) !== (int) ( $override['priority'] ?? 0 ) ) {
+							return true;
+						}
+					}
+				}
+			}
+		}
+
+		return false;
+	}
+
+	/**
 	 * Detect base_includes dependencies that are broken by stacking modes.
 	 *
 	 * Case (a) of the stacking/compounding interaction: a rule still applies
