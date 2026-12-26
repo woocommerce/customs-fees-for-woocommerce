@@ -460,6 +460,34 @@ class Tax_Group_Fees_Test extends \WC_Unit_Test_Case {
 	}
 
 	/**
+	 * @testdox An untaxed fee stays untaxed when Subscriptions passes a taxable item for it during a switch.
+	 */
+	public function test_switched_subscription_keeps_the_tax_setting(): void {
+		$cart  = $this->calculate( $this->mixed_rules() );
+		$order = new \WC_Order();
+		$order->set_shipping_country( 'DE' );
+
+		foreach ( $cart->get_fees() as $fee_key => $fee ) {
+			$item = new \WC_Order_Item_Fee();
+			$item->set_props(
+				array(
+					'name'       => $fee->name,
+					'tax_status' => $fee->taxable, // Subscriptions passes the boolean, which WooCommerce reads as taxable.
+					'tax_class'  => $fee->tax_class,
+					'amount'     => $fee->amount,
+					'total'      => $fee->total,
+				)
+			);
+			do_action( 'woocommerce_checkout_create_order_fee_item', $item, $fee_key, $fee, $order );
+			$order->add_item( $item );
+		}
+		$order->calculate_totals();
+
+		$this->assertGreaterThan( 0, (float) $cart->get_fee_tax() );
+		$this->assertSame( (float) $cart->get_fee_tax(), (float) $order->get_total_tax() );
+	}
+
+	/**
 	 * @testdox An order placed before the update shows its breakdown as before.
 	 */
 	public function test_older_order_display_is_unchanged(): void {

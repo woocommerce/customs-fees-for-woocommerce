@@ -168,6 +168,9 @@ class CFWC_Display {
 			return;
 		}
 
+		// A subscription switch passes an item that is always taxable, so an untaxed fee would get tax on renewals.
+		$item->set_tax_status( $fee->taxable ? 'taxable' : 'none' );
+
 		$breakdown = $this->get_fee_breakdown( $fee );
 		if ( ! empty( $breakdown ) ) {
 			// Save breakdown to the fee item itself as well.
