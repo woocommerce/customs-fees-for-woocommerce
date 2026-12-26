@@ -2,6 +2,7 @@
 
 2026-xx-xx - version 1.4.1
 * Add   - Stores that used the removed rate presets now see a one-time notice and a "From a removed preset" badge on matching rules, and the settings screen links to official tariff sources.
+* Fix   - Tax on customs fees now applies only to the taxable rules, each with its own tax class. Carts that mix tax settings show one fee line per tax setting.
 
 2026-12-10 - version 1.4.0
 * Tweak - WooCommerce 11.4 Compatibility.

@@ -360,6 +360,7 @@ GNU General Public License for more details.
 ### Version 1.4.1
 
 - Add - Stores that used the removed rate presets now see a one-time notice and a "From a removed preset" badge on matching rules, and the settings screen links to official tariff sources.
+- Fix - Tax on customs fees now applies only to the taxable rules, each with its own tax class. Carts that mix tax settings show one fee line per tax setting.
 
 ### Version 1.4.0
 
