@@ -847,6 +847,13 @@ class CFWC_Calculator {
 		}
 
 		$group_key = $base_label . '|' . ( $rule['type'] ?? 'flat' ) . '|' . ( $rule['rate'] ?? '0' );
+		$taxable   = $this->is_fee_taxable( $rule );
+		$tax_class = $this->get_fee_tax_class( $rule );
+
+		// Rules with the same label but another tax setting are taxed apart.
+		if ( wc_tax_enabled() ) {
+			$group_key .= '|' . self::get_tax_group( $taxable, $tax_class );
+		}
 
 		if ( ! isset( $fees_by_label[ $group_key ] ) ) {
 			$fees_by_label[ $group_key ] = array(
@@ -856,8 +863,8 @@ class CFWC_Calculator {
 				'count'      => 0,
 				'rate'       => $rule['rate'] ?? '',
 				'type'       => $rule['type'] ?? 'flat',
-				'taxable'    => $this->is_fee_taxable( $rule ),
-				'tax_class'  => $this->get_fee_tax_class( $rule ),
+				'taxable'    => $taxable,
+				'tax_class'  => $tax_class,
 			);
 		}
 
@@ -1072,6 +1079,30 @@ class CFWC_Calculator {
 
 		// Default to taxable.
 		return apply_filters( 'cfwc_fee_taxable_default', true, $rule );
+	}
+
+	/**
+	 * Get a key that is the same for fees that are taxed the same way.
+	 *
+	 * @internal
+	 *
+	 * @since 1.4.1
+	 * @param bool  $taxable   Whether the fee is taxable.
+	 * @param mixed $tax_class Tax class slug or name. WooCommerce uses the standard class for an unknown one.
+	 * @return string "untaxed", or "taxed-" and the tax class slug, which is empty for the standard class.
+	 */
+	public static function get_tax_group( $taxable, $tax_class = '' ) {
+		if ( ! $taxable ) {
+			return 'untaxed';
+		}
+
+		foreach ( WC_Tax::get_tax_rate_classes() as $class ) {
+			if ( $tax_class === $class->slug || $tax_class === $class->name ) {
+				return 'taxed-' . $class->slug;
+			}
+		}
+
+		return 'taxed-';
 	}
 
 	/**
