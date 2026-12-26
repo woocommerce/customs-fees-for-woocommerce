@@ -753,7 +753,7 @@
       newRowHtml +=
         '<span class="stacking-help-add is-visible">Adds with other matching rules</span>';
       newRowHtml +=
-        '<span class="stacking-help-override">Replaces lower priority rules</span>';
+        '<span class="stacking-help-override">Replaces rules with a lower or equal priority</span>';
       newRowHtml +=
         '<span class="stacking-help-exclusive">No other rules apply</span>';
       newRowHtml += "</span>";
@@ -1036,7 +1036,7 @@
       editRowHtml +=
         '<span class="stacking-help-override' +
         (currentMode === "override" ? " is-visible" : "") +
-        '">Replaces lower priority rules</span>';
+        '">Replaces rules with a lower or equal priority</span>';
       editRowHtml +=
         '<span class="stacking-help-exclusive' +
         (currentMode === "exclusive" ? " is-visible" : "") +
@@ -1552,7 +1552,7 @@
           };
           var stackingDescriptions = {
             add: strings.stack_desc || "Adds with other matching rules",
-            override: strings.override_desc || "Replaces lower priority rules",
+            override: strings.override_desc || "Replaces rules with a lower or equal priority",
             exclusive: strings.exclusive_desc || "Only this rule applies",
           };
 

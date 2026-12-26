@@ -360,6 +360,8 @@ GNU General Public License for more details.
 ### Version 1.4.1
 
 - Add - Stores that used the removed rate presets now see a one-time notice and a "From a removed preset" badge on matching rules, and the settings screen links to official tariff sources.
+- Add - Stores whose fees can change because of the "Override" fix see a one-time notice that links to the rules.
+- Fix - The "Override" stacking mode now replaces matching rules with a lower or equal priority, as its label says. Review the priorities of your override rules, because fees can change.
 
 ### Version 1.4.0
 

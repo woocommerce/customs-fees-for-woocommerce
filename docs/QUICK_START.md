@@ -106,7 +106,7 @@ Name: Books Duty Free
 Categories: Books
 Fee Type: Percentage
 Amount: 0
-Priority: 1 (highest)
+Priority: 90 (a higher number is a higher priority)
 Stacking: Exclusive
 ```
 
@@ -120,10 +120,12 @@ Begin with one or two general rules, then add specific ones as needed.
 
 ### Use priorities wisely
 
-- **1-10:** Exemptions and special cases
-- **11-50:** Specific product rules
-- **51-100:** General category rules
-- **100+:** Fallback rules
+A higher number is a higher priority. An Override rule replaces matching rules with a lower or equal priority.
+
+- **76-100:** Exemptions and special cases
+- **51-75:** Specific product rules
+- **11-50:** General category rules
+- **0-10:** Fallback rules
 
 ### Test incrementally
 
