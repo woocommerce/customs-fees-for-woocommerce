@@ -232,7 +232,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 					</h3>
 					<ul>
 						<li><?php esc_html_e( 'Use priority (0-100) to control rule order - higher numbers apply first.', 'customs-fees-for-woocommerce' ); ?></li>
-						<li><?php esc_html_e( 'Category-specific rules override general ones.', 'customs-fees-for-woocommerce' ); ?></li>
+						<li><?php esc_html_e( 'A category rule is added to a general rule. To replace the general rule, use Override with an equal or higher priority.', 'customs-fees-for-woocommerce' ); ?></li>
 						<li><?php esc_html_e( 'Use CSV import/export for bulk updates.', 'customs-fees-for-woocommerce' ); ?></li>
 						<li><?php esc_html_e( 'Test rules with different shipping destinations before going live.', 'customs-fees-for-woocommerce' ); ?></li>
 					</ul>
@@ -480,7 +480,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 			}
 			$stacking_notice .= sprintf(
 				/* translators: %s: list of countries */
-				esc_html__( 'You have multiple rules with "Add" stacking mode for %s. These fees will be combined. Consider using "Exclusive" or "Override" mode if you want only the highest priority rule to apply.', 'customs-fees-for-woocommerce' ),
+				esc_html__( 'You have multiple rules with "Add" stacking mode for %s. These fees can be combined. Consider using "Exclusive" or "Override" mode if you want only the highest priority rule to apply.', 'customs-fees-for-woocommerce' ),
 				esc_html( implode( ', ', $country_names ) )
 			);
 		}

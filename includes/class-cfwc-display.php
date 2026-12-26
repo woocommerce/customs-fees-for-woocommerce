@@ -65,7 +65,7 @@ class CFWC_Display {
 	public function customize_fee_display( $cart_totals_fee_html, $fee ) {
 		// Only customize our customs fees.
 		// Check if fee has name property (it's a stdClass from WooCommerce).
-		if ( ! isset( $fee->name ) || __( 'Customs & Import Fees', 'customs-fees-for-woocommerce' ) !== $fee->name ) {
+		if ( ! isset( $fee->name ) || ! CFWC_Loader::is_customs_fee_name( $fee->name ) ) {
 			return $cart_totals_fee_html;
 		}
 
@@ -75,7 +75,9 @@ class CFWC_Display {
 		}
 
 		// Build the breakdown display.
-		$html = '<div id="cfwc_fees_breakdown" class="cfwc-fees-breakdown">';
+		// An HTML id must be unique on the page, so only the first of several customs fees has it.
+		$id_attribute = ( $fee->cfwc_is_first ?? true ) ? ' id="cfwc_fees_breakdown"' : '';
+		$html         = '<div' . $id_attribute . ' class="cfwc-fees-breakdown">';
 
 		foreach ( $breakdown as $fee_item ) {
 			$html .= '<div class="cfwc-fee-item">';
@@ -134,7 +136,7 @@ class CFWC_Display {
 		$total = 0.0;
 		$found = false;
 		foreach ( $order->get_fees() as $item ) {
-			if ( __( 'Customs & Import Fees', 'customs-fees-for-woocommerce' ) === $item->get_name() ) {
+			if ( CFWC_Loader::is_customs_fee_name( $item->get_name() ) ) {
 				$total += (float) $item->get_total();
 				$found  = true;
 			}
@@ -162,16 +164,19 @@ class CFWC_Display {
 	 */
 	public function save_fee_breakdown_to_fee_item( $item, $fee_key, $fee, $order ) {
 		// Only process our customs fees.
-		if ( __( 'Customs & Import Fees', 'customs-fees-for-woocommerce' ) !== $fee->name ) {
+		if ( ! CFWC_Loader::is_customs_fee_name( $fee->name ) ) {
 			return;
 		}
+
+		// A subscription switch passes an item that is always taxable, so an untaxed fee would get tax on renewals.
+		$item->set_tax_status( $fee->taxable ? 'taxable' : 'none' );
 
 		$breakdown = $this->get_fee_breakdown( $fee );
 		if ( ! empty( $breakdown ) ) {
 			// Save breakdown to the fee item itself as well.
 			$item->add_meta_data( '_cfwc_breakdown', $breakdown );
-			// Also ensure it's on the order.
-			$order->update_meta_data( '_cfwc_fees_breakdown', $breakdown );
+			// Also ensure it's on the order, with the entries of all customs fees.
+			$order->update_meta_data( '_cfwc_fees_breakdown', $fee->cfwc_full_breakdown ?? $breakdown );
 		}
 	}
 
@@ -230,12 +235,21 @@ class CFWC_Display {
 	 * @return array Modified totals.
 	 */
 	public function add_fees_to_order_totals( $totals, $order, $tax_display = false ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- Required by hook signature.
+		// An order can have several customs fees, and each row shows the breakdown of its own fee.
+		$item_breakdowns = array();
+		foreach ( $order->get_fees() as $item_id => $item ) {
+			$item_breakdown = $item->get_meta( '_cfwc_breakdown', true );
+			if ( ! empty( $item_breakdown ) ) {
+				$item_breakdowns[ 'fee_' . $item_id ] = $item_breakdown;
+			}
+		}
+
 		// Look for our customs fee and replace its display with breakdown.
 		foreach ( $totals as $key => $total ) {
 			// Check if this is a fee row and if it's our customs fee.
 			if ( isset( $total['label'] ) && strpos( $total['label'], __( 'Customs & Import Fees', 'customs-fees-for-woocommerce' ) ) !== false ) {
 				// Get the breakdown if available.
-				$breakdown = $order->get_meta( '_cfwc_fees_breakdown', true );
+				$breakdown = $item_breakdowns[ $key ] ?? $order->get_meta( '_cfwc_fees_breakdown', true );
 
 				if ( ! empty( $breakdown ) && is_array( $breakdown ) ) {
 					// Check if we're in email context.

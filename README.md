@@ -361,7 +361,8 @@ GNU General Public License for more details.
 
 - Add - Stores that used the removed rate presets now see a one-time notice and a "From a removed preset" badge on matching rules, and the settings screen links to official tariff sources.
 - Add - Stores whose fees can change because of the "Override" fix see a one-time notice that links to the rules.
-- Fix - The "Override" stacking mode now replaces matching rules with a lower or equal priority, as its label says. Review the priorities of your override rules, because fees can change.
+- Fix - The "Override" stacking mode now replaces matching rules with a lower or equal priority. Review the priorities of your override rules, because fees can change.
+- Fix - Tax on customs fees now applies only to the taxable rules, each with its own tax class. Carts that mix tax settings show one fee line per tax setting.
 
 ### Version 1.4.0
 
