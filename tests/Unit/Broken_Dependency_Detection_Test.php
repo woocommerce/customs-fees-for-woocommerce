@@ -3,7 +3,7 @@
  * Unit tests for save-time detection of stacking-broken base_includes dependencies.
  *
  * Covers case (a) of the stacking/compounding interaction: a general rule
- * survives stacking but a rule it depends on is removed by a higher-priority
+ * survives stacking but a rule it depends on is removed by an
  * override/exclusive rule for the same destination, so its fee compounds on an
  * incomplete base. CFWC_Rule_Matcher::detect_broken_dependencies() derives this
  * from the saved rules so the settings page can warn without a cart calculation.
@@ -57,14 +57,14 @@ class Broken_Dependency_Detection_Test extends \WC_Unit_Test_Case {
 	/**
 	 * @testdox A surviving rule whose dependency is wiped by an override is flagged.
 	 *
-	 * Sorted [duty(10), override(5), gst(1)]: the override wipes duty but the
-	 * lower-priority GST survives, and GST still depends on the now-gone duty.
+	 * Sorted [gst(10), override(5), duty(1)]: the override replaces duty but the
+	 * higher-priority GST survives, and GST still depends on the now-gone duty.
 	 */
 	public function test_surviving_rule_with_dropped_dependency_is_flagged(): void {
 		$rules = array(
-			$this->rule( 'duty', 8, 'Canada Duty (Import)', 'add', 10 ),
+			$this->rule( 'duty', 8, 'Canada Duty (Import)', 'add', 1 ),
 			$this->rule( 'ovr', 3, 'Canada (Custom)', 'override', 5 ),
-			$this->rule( 'gst', 5, 'Canada GST (Import)', 'add', 1, array( 'duty' ) ),
+			$this->rule( 'gst', 5, 'Canada GST (Import)', 'add', 10, array( 'duty' ) ),
 		);
 
 		$this->assertSame(
@@ -78,8 +78,8 @@ class Broken_Dependency_Detection_Test extends \WC_Unit_Test_Case {
 	 */
 	public function test_plain_additive_rules_not_flagged(): void {
 		$rules = array(
-			$this->rule( 'duty', 8, 'Canada Duty (Import)', 'add', 10 ),
-			$this->rule( 'gst', 5, 'Canada GST (Import)', 'add', 1, array( 'duty' ) ),
+			$this->rule( 'duty', 8, 'Canada Duty (Import)', 'add', 1 ),
+			$this->rule( 'gst', 5, 'Canada GST (Import)', 'add', 10, array( 'duty' ) ),
 		);
 
 		$this->assertSame( array(), \CFWC_Rule_Matcher::detect_broken_dependencies( $rules ) );
@@ -88,7 +88,7 @@ class Broken_Dependency_Detection_Test extends \WC_Unit_Test_Case {
 	/**
 	 * @testdox When the override wipes the whole chain (dependent included) nothing is flagged.
 	 *
-	 * Override at the lowest priority sorts last and replaces every rule before
+	 * Override at the highest priority sorts first and replaces every rule after
 	 * it, so GST itself does not survive. Replacing rules is the documented job
 	 * of override/exclusive, so case (a) deliberately does not report this.
 	 */
@@ -96,7 +96,7 @@ class Broken_Dependency_Detection_Test extends \WC_Unit_Test_Case {
 		$rules = array(
 			$this->rule( 'duty', 8, 'Canada Duty (Import)', 'add', 10 ),
 			$this->rule( 'gst', 5, 'Canada GST (Import)', 'add', 5, array( 'duty' ) ),
-			$this->rule( 'ovr', 3, 'Canada (Custom)', 'override', 1 ),
+			$this->rule( 'ovr', 3, 'Canada (Custom)', 'override', 20 ),
 		);
 
 		$this->assertSame( array(), \CFWC_Rule_Matcher::detect_broken_dependencies( $rules ) );
@@ -125,9 +125,9 @@ class Broken_Dependency_Detection_Test extends \WC_Unit_Test_Case {
 	 */
 	public function test_category_rules_excluded(): void {
 		$rules = array(
-			$this->rule( 'duty', 8, 'Canada Duty (Import)', 'add', 10, array(), 'category' ),
+			$this->rule( 'duty', 8, 'Canada Duty (Import)', 'add', 1, array(), 'category' ),
 			$this->rule( 'ovr', 3, 'Canada (Custom)', 'override', 5, array(), 'category' ),
-			$this->rule( 'gst', 5, 'Canada GST (Import)', 'add', 1, array( 'duty' ), 'category' ),
+			$this->rule( 'gst', 5, 'Canada GST (Import)', 'add', 10, array( 'duty' ), 'category' ),
 		);
 
 		$this->assertSame( array(), \CFWC_Rule_Matcher::detect_broken_dependencies( $rules ) );
@@ -138,9 +138,9 @@ class Broken_Dependency_Detection_Test extends \WC_Unit_Test_Case {
 	 */
 	public function test_same_origin_restricted_rules_are_flagged(): void {
 		$rules = array(
-			$this->rule( 'duty', 8, 'Canada Duty (Import)', 'add', 10, array(), 'all', 'US' ),
+			$this->rule( 'duty', 8, 'Canada Duty (Import)', 'add', 1, array(), 'all', 'US' ),
 			$this->rule( 'ovr', 3, 'Canada (Custom)', 'override', 5, array(), 'all', 'US' ),
-			$this->rule( 'gst', 5, 'Canada GST (Import)', 'add', 1, array( 'duty' ), 'all', 'US' ),
+			$this->rule( 'gst', 5, 'Canada GST (Import)', 'add', 10, array( 'duty' ), 'all', 'US' ),
 		);
 
 		$this->assertSame(
@@ -159,9 +159,9 @@ class Broken_Dependency_Detection_Test extends \WC_Unit_Test_Case {
 	 */
 	public function test_mixed_any_and_specific_origin_is_flagged(): void {
 		$rules = array(
-			$this->rule( 'duty', 8, 'Canada Duty (Import)', 'add', 10, array(), 'all', 'CA' ),
+			$this->rule( 'duty', 8, 'Canada Duty (Import)', 'add', 1, array(), 'all', 'CA' ),
 			$this->rule( 'ovr', 3, 'Canada (Custom)', 'override', 5, array(), 'all', 'CA' ),
-			$this->rule( 'gst', 5, 'Canada GST (Import)', 'add', 1, array( 'duty' ), 'all', '' ),
+			$this->rule( 'gst', 5, 'Canada GST (Import)', 'add', 10, array( 'duty' ), 'all', '' ),
 		);
 
 		$this->assertSame(
@@ -179,9 +179,9 @@ class Broken_Dependency_Detection_Test extends \WC_Unit_Test_Case {
 	 */
 	public function test_different_origin_rules_not_flagged(): void {
 		$rules = array(
-			$this->rule( 'duty', 8, 'US Duty', 'add', 10, array(), 'all', 'US' ),
+			$this->rule( 'duty', 8, 'US Duty', 'add', 1, array(), 'all', 'US' ),
 			$this->rule( 'ovr', 3, 'US Override', 'override', 5, array(), 'all', 'US' ),
-			$this->rule( 'gst', 5, 'Canada GST (Import)', 'add', 1, array( 'duty' ), 'all', 'CA' ),
+			$this->rule( 'gst', 5, 'Canada GST (Import)', 'add', 10, array( 'duty' ), 'all', 'CA' ),
 		);
 
 		$this->assertSame( array(), \CFWC_Rule_Matcher::detect_broken_dependencies( $rules ) );

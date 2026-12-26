@@ -71,8 +71,8 @@ class CFWC_Admin {
 				. '</p></div>';
 		}
 
-		// A surviving rule's base_includes dependency was removed by a higher-
-		// priority override/exclusive rule, so its fee compounds on an incomplete
+		// A surviving rule's base_includes dependency was removed by an
+		// override/exclusive rule, so its fee compounds on an incomplete
 		// base. Computed on demand on the settings screen only (see method).
 		$this->maybe_show_broken_dependency_notice();
 	}

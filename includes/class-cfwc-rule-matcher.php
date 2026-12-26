@@ -36,7 +36,7 @@ class CFWC_Rule_Matcher {
 	 * Stacking modes for rules.
 	 */
 	const STACK_ADD       = 'add';        // Add to other rules (default).
-	const STACK_OVERRIDE  = 'override'; // Replace lower priority rules.
+	const STACK_OVERRIDE  = 'override'; // Replace rules with a lower or equal priority.
 	const STACK_EXCLUSIVE = 'exclusive'; // Only this rule applies.
 
 	/**
@@ -460,40 +460,46 @@ class CFWC_Rule_Matcher {
 	/**
 	 * Apply stacking modes to filter rules.
 	 *
+	 * An exclusive rule is the only rule that applies. Otherwise the first
+	 * override rule replaces every rule with a lower or equal priority, and
+	 * rules with a higher priority stay. Equal priorities count because 0 is
+	 * the default, so the result does not depend on the order the rules were
+	 * saved in.
+	 *
 	 * @since 1.1.4
+	 * @since 1.4.1 An override rule replaces lower and equal priorities; before, it replaced the rules sorted ahead of it.
 	 * @param array $rules Sorted rules.
 	 * @return array Filtered rules based on stacking modes.
 	 */
 	private function apply_stacking_modes( $rules ) {
-		if ( empty( $rules ) ) {
-			return $rules;
-		}
-
-		$final_rules     = array();
-		$exclusive_found = false;
+		$final_rules = array();
+		$override    = null;
 
 		foreach ( $rules as $rule ) {
 			$stacking_mode = $rule['stacking_mode'] ?? self::STACK_ADD;
-
-			if ( $exclusive_found ) {
-				// Already found an exclusive rule, skip others.
-				break;
-			}
 
 			if ( self::STACK_EXCLUSIVE === $stacking_mode ) {
 				// This is the only rule that applies.
 				return array( $rule );
 			}
 
-			if ( self::STACK_OVERRIDE === $stacking_mode ) {
-				// This rule replaces all previous rules but allows subsequent ones.
-				$final_rules = array( $rule );
-				// Do NOT set exclusive_found - that would prevent subsequent rules!
-			} else {
-				// STACK_ADD - add to existing rules.
-				$final_rules[] = $rule;
+			if ( self::STACK_OVERRIDE === $stacking_mode && null === $override ) {
+				$override = $rule;
 			}
 		}
+
+		if ( null === $override ) {
+			return $rules;
+		}
+
+		$override_priority = (int) ( $override['priority'] ?? 0 );
+		foreach ( $rules as $rule ) {
+			if ( (int) ( $rule['priority'] ?? 0 ) <= $override_priority ) {
+				break;
+			}
+			$final_rules[] = $rule;
+		}
+		$final_rules[] = $override;
 
 		return $final_rules;
 	}
@@ -503,7 +509,7 @@ class CFWC_Rule_Matcher {
 	 *
 	 * Case (a) of the stacking/compounding interaction: a rule still applies
 	 * after stacking, but a rule it depends on (via base_includes) was removed
-	 * by a higher-priority override/exclusive rule for the same destination — so
+	 * by an override/exclusive rule for the same destination — so
 	 * the surviving rule's fee is computed on an incomplete (un-compounded) base.
 	 *
 	 * This runs at save time, so it only inspects rules that PROVABLY co-occur
