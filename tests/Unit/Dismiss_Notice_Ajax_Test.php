@@ -35,7 +35,7 @@ class Dismiss_Notice_Ajax_Test extends \WP_Ajax_UnitTestCase {
 		$this->handler = array( $onboarding, 'ajax_dismiss_settings_notice' );
 		add_action( 'wp_ajax_cfwc_dismiss_settings_notice', $this->handler );
 		// The bootstrap runs the migrations on a fresh install, and that scan marks the notice dismissed.
-		foreach ( array( 'legacy_presets', 'setup_status', 'anything_else' ) as $key ) {
+		foreach ( array( 'legacy_presets', 'override_change', 'setup_status', 'anything_else' ) as $key ) {
 			delete_option( 'cfwc_dismissed_' . $key . '_notice' );
 		}
 	}
@@ -46,7 +46,7 @@ class Dismiss_Notice_Ajax_Test extends \WP_Ajax_UnitTestCase {
 	public function tearDown(): void {
 		remove_action( 'wp_ajax_cfwc_dismiss_settings_notice', $this->handler );
 		unset( $_POST['nonce'], $_REQUEST['nonce'], $_POST['dismiss_key'] );
-		foreach ( array( 'legacy_presets', 'setup_status', 'anything_else' ) as $key ) {
+		foreach ( array( 'legacy_presets', 'override_change', 'setup_status', 'anything_else' ) as $key ) {
 			delete_option( 'cfwc_dismissed_' . $key . '_notice' );
 		}
 		parent::tearDown();
@@ -81,6 +81,15 @@ class Dismiss_Notice_Ajax_Test extends \WP_Ajax_UnitTestCase {
 		$this->dismiss_as( 'shop_manager', 'legacy_presets' );
 
 		$this->assertTrue( (bool) get_option( 'cfwc_dismissed_legacy_presets_notice' ) );
+	}
+
+	/**
+	 * A shop manager can dismiss the override change notice.
+	 */
+	public function test_shop_manager_dismisses_override_change_notice(): void {
+		$this->dismiss_as( 'shop_manager', 'override_change' );
+
+		$this->assertTrue( (bool) get_option( 'cfwc_dismissed_override_change_notice' ) );
 	}
 
 	/**

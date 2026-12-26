@@ -118,14 +118,14 @@ The plugin ships no rates. Create every rule you test with **Add New Rule**. The
 1. Create three rules with same criteria but different priorities
 2. Set priorities: 1, 5, 10
 3. Add product to cart
-4. **Expected**: Rule with priority 1 applies first
+4. **Expected**: Rule with priority 10 applies first (a higher number is a higher priority)
 
 #### Test: Stacking modes
 
 Create three USD $10 fees and test each mode:
 
 - **Add**: Total fee = USD $30
-- **Override**: Total fee = USD $10 (highest priority)
+- **Override**: Total fee = USD $10 (all three rules set to Override, the highest priority wins)
 - **Exclusive**: Total fee = USD $10 (first match only)
 
 ### 4. Product configuration

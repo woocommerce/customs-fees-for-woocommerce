@@ -83,24 +83,24 @@ class Stacking_Dependency_Drop_Test extends \WC_Unit_Test_Case {
 	/**
 	 * @testdox An override rule that wipes a depended-on duty rule records it as stacking-dropped.
 	 *
-	 * Sorted by priority the set is [duty(10), override(5), gst(1)]: the override
-	 * resets the survivor list (wiping the higher-priority duty rule) but allows
-	 * the subsequent GST rule. GST still declares base_includes=[duty], so the
-	 * dropped duty id must be recorded for the calculator to surface a warning.
+	 * Sorted by priority the set is [gst(10), override(5), duty(1)]: the override
+	 * replaces the lower-priority duty rule and keeps the higher-priority GST
+	 * rule. GST still declares base_includes=[duty], so the dropped duty id must
+	 * be recorded for the calculator to surface a warning.
 	 */
 	public function test_override_drop_of_dependency_is_recorded(): void {
 		$rules = array(
-			$this->ca_rule( 'duty', 8, 'CA Duty', 'add', 10 ),
+			$this->ca_rule( 'duty', 8, 'CA Duty', 'add', 1 ),
 			$this->ca_rule( 'ovr', 3, 'CA Override Fee', 'override', 5 ),
-			$this->ca_rule( 'gst', 5, 'CA GST', 'add', 1, array( 'duty' ) ),
+			$this->ca_rule( 'gst', 5, 'CA GST', 'add', 10, array( 'duty' ) ),
 		);
 
 		$survivors    = $this->matcher->find_matching_rules( $this->make_product(), 'US', 'CA', $rules );
 		$dropped      = $this->matcher->get_last_stacking_dropped();
 		$survivor_ids = wp_list_pluck( $survivors, 'rule_id' );
 
-		$this->assertNotContains( 'duty', $survivor_ids, 'The override should wipe the higher-priority duty rule.' );
-		$this->assertContains( 'gst', $survivor_ids, 'The GST rule added after the override should survive.' );
+		$this->assertNotContains( 'duty', $survivor_ids, 'The override should replace the lower-priority duty rule.' );
+		$this->assertContains( 'gst', $survivor_ids, 'The GST rule with a higher priority than the override should survive.' );
 		$this->assertContains( 'duty', $dropped, 'The dropped duty dependency must be recorded so the calculator can warn.' );
 	}
 

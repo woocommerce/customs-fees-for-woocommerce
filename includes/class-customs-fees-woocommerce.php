@@ -183,6 +183,11 @@ final class Customs_Fees_WooCommerce {
 			delete_transient( 'cfwc_rules_cache' );
 		}
 
+		// Check once if the override change in 1.4.1 can change fees here. Read only.
+		if ( false === get_option( 'cfwc_override_change_affects' ) && class_exists( 'CFWC_Rule_Matcher' ) ) {
+			add_option( 'cfwc_override_change_affects', CFWC_Rule_Matcher::override_change_affects( get_option( 'cfwc_rules', array() ) ) ? 'yes' : 'no' );
+		}
+
 		// Scan once for rules that came from the presets removed in 1.4.0.
 		// Read only: cfwc_rules is not changed, so the rules cache stays valid.
 		if ( class_exists( 'CFWC_Legacy_Presets' ) && ! CFWC_Legacy_Presets::maybe_scan( $previous_version ) ) {
@@ -284,6 +289,8 @@ final class Customs_Fees_WooCommerce {
 		delete_option( 'cfwc_legacy_presets_scanned' );
 		delete_option( 'cfwc_legacy_preset_rules' );
 		delete_option( 'cfwc_dismissed_legacy_presets_notice' );
+		delete_option( 'cfwc_override_change_affects' );
+		delete_option( 'cfwc_dismissed_override_change_notice' );
 
 		// Remove transients.
 		delete_transient( 'cfwc_rules_cache' );

@@ -216,7 +216,7 @@ Yes, through:
 
 Control how multiple rules interact:
 * **Add** - Combine all matching fees
-* **Override** - Later rules replace earlier ones
+* **Override** - Replaces matching rules with a lower or equal priority (a higher number is a higher priority)
 * **Exclusive** - Only the first matching rule applies
 
 = Developer Hooks =
@@ -268,7 +268,7 @@ Control how multiple rules interact:
 = Test Case 4: Stacking Modes =
 1. Set rules with different stacking modes
 2. Test Add mode - multiple fees combine
-3. Test Override mode - later rules replace earlier
+3. Test Override mode - the override rule replaces rules with a lower or equal priority
 4. Test Exclusive mode - first match only
 
 == Privacy Policy ==

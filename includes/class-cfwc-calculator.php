@@ -335,7 +335,7 @@ class CFWC_Calculator {
 			}
 
 			// Warn when a surviving rule declares a base_includes dependency on a
-			// rule that was just removed by a higher-priority override/exclusive
+			// rule that was just removed by an override/exclusive
 			// rule for this destination. The dependency is silently filtered out
 			// during resolution below, so the dependent fee computes on an
 			// un-compounded base (e.g. GST no longer compounds on duty). This is
@@ -351,7 +351,7 @@ class CFWC_Calculator {
 						if ( isset( $dropped_lookup[ $dep_id ] ) ) {
 							$this->log_debug(
 								sprintf(
-									'    WARNING: Rule "%s" depends on rule_id "%s", which was removed by a higher-priority override/exclusive rule for this destination. The dependent fee will be calculated on an un-compounded base. Review the stacking modes if this rule should compound on it.',
+									'    WARNING: Rule "%s" depends on rule_id "%s", which was removed by an override/exclusive rule for this destination. The dependent fee will be calculated on an un-compounded base. Review the stacking modes if this rule should compound on it.',
 									isset( $mr['label'] ) && '' !== $mr['label'] ? $mr['label'] : ( $mr['rule_id'] ?? '' ),
 									$dep_id
 								),

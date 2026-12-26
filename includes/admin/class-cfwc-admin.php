@@ -71,10 +71,44 @@ class CFWC_Admin {
 				. '</p></div>';
 		}
 
-		// A surviving rule's base_includes dependency was removed by a higher-
-		// priority override/exclusive rule, so its fee compounds on an incomplete
+		// A surviving rule's base_includes dependency was removed by an
+		// override/exclusive rule, so its fee compounds on an incomplete
 		// base. Computed on demand on the settings screen only (see method).
 		$this->maybe_show_broken_dependency_notice();
+		$this->maybe_show_override_change_notice();
+	}
+
+	/**
+	 * Tell stores whose fees can change that override rules work differently since 1.4.1.
+	 *
+	 * @internal
+	 *
+	 * @since 1.4.1
+	 */
+	public function maybe_show_override_change_notice() {
+		// phpcs:ignore WordPress.WP.Capabilities.Unknown -- manage_woocommerce is a standard WooCommerce capability.
+		if ( 'yes' !== get_option( 'cfwc_override_change_affects' ) || get_option( 'cfwc_dismissed_override_change_notice' ) || ! current_user_can( 'manage_woocommerce' ) ) {
+			return;
+		}
+		?>
+		<div class="notice notice-warning is-dismissible cfwc-override-change-notice">
+			<p>
+				<?php esc_html_e( 'Customs Fees: a rule with the "Override" stacking mode now replaces matching rules with a lower or equal priority, and a higher number is a higher priority. This can change the fees your store charges, so please review the priorities of your rules.', 'customs-fees-for-woocommerce' ); ?>
+				<a href="<?php echo esc_url( admin_url( 'admin.php?page=wc-settings&tab=tax&section=customs' ) ); ?>"><?php esc_html_e( 'Open rules', 'customs-fees-for-woocommerce' ); ?></a>
+			</p>
+		</div>
+		<script>
+			jQuery( function ( $ ) {
+				$( document ).on( 'click', '.cfwc-override-change-notice .notice-dismiss', function () {
+					$.post( ajaxurl, {
+						action: 'cfwc_dismiss_settings_notice',
+						dismiss_key: 'override_change',
+						nonce: '<?php echo esc_js( wp_create_nonce( 'cfwc_dismiss_settings_notice' ) ); ?>'
+					} );
+				} );
+			} );
+		</script>
+		<?php
 	}
 
 	/**

@@ -24,7 +24,7 @@ class CFWC_Onboarding {
 	 * @since 1.4.1
 	 * @var array<int,string>
 	 */
-	const DISMISSIBLE_NOTICE_KEYS = array( 'setup_status', 'legacy_presets' );
+	const DISMISSIBLE_NOTICE_KEYS = array( 'setup_status', 'legacy_presets', 'override_change' );
 
 	/**
 	 * Constructor.

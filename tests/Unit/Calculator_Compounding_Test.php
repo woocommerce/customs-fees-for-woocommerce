@@ -212,9 +212,9 @@ class Calculator_Compounding_Test extends \WC_Unit_Test_Case {
 	/**
 	 * @testdox A dependency removed by an override rule does not compound; the dependent fee falls back to its own base.
 	 *
-	 * Sorted by priority the set is [duty(10), override(5), gst(1)]. The override
-	 * wipes the higher-priority duty rule but allows the subsequent GST rule, so
-	 * the survivors are [override, gst]. GST still declares base_includes=[duty],
+	 * Sorted by priority the set is [gst(10), override(5), duty(1)]. The override
+	 * replaces the lower-priority duty rule and keeps the higher-priority GST rule,
+	 * so the survivors are [gst, override]. GST still declares base_includes=[duty],
 	 * but duty is gone, so GST computes on its own $100 base (5.00) rather than
 	 * the compounded $108 base (5.40). With the override adding 3% = 3.00 the
 	 * total is 8.00 — proving the stacking-dropped dependency is not silently
@@ -224,9 +224,9 @@ class Calculator_Compounding_Test extends \WC_Unit_Test_Case {
 		update_option(
 			'cfwc_rules',
 			array(
-				$this->ca_rule_stacked( 'duty', 8, 'CA Duty', 'add', 10 ),
+				$this->ca_rule_stacked( 'duty', 8, 'CA Duty', 'add', 1 ),
 				$this->ca_rule_stacked( 'ovr', 3, 'CA Override', 'override', 5 ),
-				$this->ca_rule_stacked( 'gst', 5, 'CA GST', 'add', 1, array( 'duty' ) ),
+				$this->ca_rule_stacked( 'gst', 5, 'CA GST', 'add', 10, array( 'duty' ) ),
 			)
 		);
 		$this->reset_calculator_memo();
@@ -237,5 +237,25 @@ class Calculator_Compounding_Test extends \WC_Unit_Test_Case {
 			0.001,
 			'Override drops duty; GST must fall back to own base: 3 + 5%*100 = 8.00, not 3 + 5%*108 = 8.40.'
 		);
+	}
+
+	/**
+	 * @testdox A dependent rule with a lower priority than the override is replaced, and its duty rule above the override stays.
+	 *
+	 * Sorted by priority the set is [duty(10), override(5), gst(1)]: duty 8.00
+	 * plus override 3.00. GST is gone, so nothing compounds.
+	 */
+	public function test_dependent_rule_below_the_override_is_replaced(): void {
+		update_option(
+			'cfwc_rules',
+			array(
+				$this->ca_rule_stacked( 'duty', 8, 'CA Duty', 'add', 10 ),
+				$this->ca_rule_stacked( 'ovr', 3, 'CA Override', 'override', 5 ),
+				$this->ca_rule_stacked( 'gst', 5, 'CA GST', 'add', 1, array( 'duty' ) ),
+			)
+		);
+		$this->reset_calculator_memo();
+
+		$this->assertEqualsWithDelta( 11.00, $this->calculate_total_fees(), 0.001 );
 	}
 }
