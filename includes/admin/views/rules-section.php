@@ -251,7 +251,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 						</div>
 						<div class="cfwc-stacking-mode">
 							<span class="cfwc-badge cfwc-badge-override"><?php esc_html_e( 'Override', 'customs-fees-for-woocommerce' ); ?></span>
-							<span><?php esc_html_e( 'Replaces lower priority rules.', 'customs-fees-for-woocommerce' ); ?></span>
+							<span><?php esc_html_e( 'Replaces rules with a lower or equal priority.', 'customs-fees-for-woocommerce' ); ?></span>
 						</div>
 						<div class="cfwc-stacking-mode">
 							<span class="cfwc-badge cfwc-badge-exclusive"><?php esc_html_e( 'Exclusive', 'customs-fees-for-woocommerce' ); ?></span>
@@ -719,7 +719,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 								$stacking_descriptions = array(
 									'add'       => __( 'Adds with other matching rules', 'customs-fees-for-woocommerce' ),
-									'override'  => __( 'Replaces lower priority rules', 'customs-fees-for-woocommerce' ),
+									'override'  => __( 'Replaces rules with a lower or equal priority', 'customs-fees-for-woocommerce' ),
 									'exclusive' => __( 'Only this rule applies', 'customs-fees-for-woocommerce' ),
 								);
 
