@@ -365,6 +365,24 @@ class Tax_Group_Fees_Test extends \WC_Unit_Test_Case {
 	}
 
 	/**
+	 * @testdox Recognizes a restored fee when the translation puts the tax class name first.
+	 */
+	public function test_restored_fee_with_the_class_name_first(): void {
+		add_filter(
+			'gettext_customs-fees-for-woocommerce',
+			fn ( $translation, $text ) => '%1$s (%2$s)' === $text ? '%2$s: %1$s' : $translation,
+			10,
+			2
+		);
+
+		$this->assertTrue( \CFWC_Loader::is_customs_fee_name( 'Old class name: ' . self::FEE_NAME ) );
+		$this->assertFalse( \CFWC_Loader::is_customs_fee_name( 'Old class name' ) );
+
+		$this->restore_fee( 'Old class name: ' . self::FEE_NAME );
+		$this->assertSame( 40.0, (float) $this->calculate( $this->mixed_rules() )->get_fee_total() );
+	}
+
+	/**
 	 * @testdox A fee of another plugin with a similar name does not stop the customs fees.
 	 */
 	public function test_similar_fee_of_another_plugin_does_not_block(): void {

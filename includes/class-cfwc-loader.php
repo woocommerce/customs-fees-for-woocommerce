@@ -438,7 +438,7 @@ class CFWC_Loader {
 		$after  = $parts[1] ?? '';
 
 		return strlen( $name ) > strlen( $before . $after )
-			&& 0 === strpos( $name, $before )
+			&& ( '' === $before || 0 === strpos( $name, $before ) )
 			&& ( '' === $after || substr( $name, -strlen( $after ) ) === $after );
 	}
 
