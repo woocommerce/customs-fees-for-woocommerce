@@ -259,6 +259,138 @@ class CFWC_Loader {
 			return;
 		}
 
+		// A customs fee already on the cart stands, such as one a renewal cart restored
+		// from its order, so the session must not describe ours instead.
+		if ( $this->has_customs_fee( $cart ) ) {
+			if ( $is_main_cart ) {
+				WC()->session->set( 'cfwc_fees_breakdown', array() );
+			}
+			$this->debug_log( 'Customs Fees Not Added', 'The cart already has a customs fee.' );
+			return;
+		}
+
+		// Each fee carries its own breakdown for display and order meta.
+		foreach ( $this->get_cart_fee_args( $fees ) as $fee_args ) {
+			$added = $cart->fees_api()->add_fee( $fee_args );
+			if ( is_wp_error( $added ) ) {
+				// The shopper is not charged this amount, so leave a trace in the logs of every store.
+				wc_get_logger()->error(
+					sprintf( 'The fee "%1$s" of %2$s was not added to the cart: %3$s', $fee_args['name'], $fee_args['amount'], $added->get_error_message() ),
+					array( 'source' => 'customs-fees' )
+				);
+				continue;
+			}
+
+			$this->debug_log(
+				'Added Customs Fee',
+				array(
+					'name'            => $fee_args['name'],
+					'total'           => $fee_args['amount'],
+					'breakdown_count' => count( $fee_args['cfwc_breakdown'] ),
+				)
+			);
+		}
+	}
+
+	/**
+	 * Whether the cart already has a fee that this plugin adds.
+	 *
+	 * A fee restored from an order has no breakdown, only its name and the id that WooCommerce makes from it.
+	 *
+	 * @since 1.4.1
+	 * @param WC_Cart $cart Cart object.
+	 * @return bool
+	 */
+	private function has_customs_fee( $cart ) {
+		$fee_id = sanitize_title( self::get_fee_name() );
+
+		foreach ( $cart->fees_api()->get_fees() as $id => $fee ) {
+			$is_restored = sanitize_title( $fee->name ) === (string) $id && self::is_customs_fee_name( $fee->name );
+			if ( isset( $fee->cfwc_breakdown ) || $fee_id === (string) $id || $is_restored ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Build the cart fees: one for each tax setting among the entries.
+	 *
+	 * Entries that share one tax setting give one fee. So do all entries when taxes are off, and when
+	 * the entries of one tax setting add up to less than zero, because WooCommerce spreads the tax of
+	 * a negative fee over the whole cart.
+	 *
+	 * @since 1.4.1
+	 * @param array $fees Usable fee entries.
+	 * @return array Arguments for WC_Cart_Fees::add_fee().
+	 */
+	private function get_cart_fee_args( $fees ) {
+		$groups  = array();
+		$amounts = array();
+		$free    = array();
+
+		foreach ( $fees as $fee ) {
+			$amount = (float) $fee['amount'];
+			if ( 0.0 === $amount ) {
+				$free[] = $fee;
+				continue;
+			}
+			$group              = CFWC_Calculator::get_tax_group( ! empty( $fee['taxable'] ), $fee['tax_class'] ?? '' );
+			$groups[ $group ][] = $fee;
+			$amounts[ $group ]  = ( $amounts[ $group ] ?? 0.0 ) + $amount;
+		}
+
+		if ( ! wc_tax_enabled() || ! $groups || min( $amounts ) < 0 ) {
+			return array( $this->combine_fees( $fees ) );
+		}
+
+		// The untaxed group goes first and keeps the known name and id.
+		$untaxed = CFWC_Calculator::get_tax_group( false );
+		if ( isset( $groups[ $untaxed ] ) ) {
+			$groups = array( $untaxed => $groups[ $untaxed ] ) + $groups;
+		}
+
+		$several       = count( $groups ) > 1;
+		$several_taxed = count( $groups ) - (int) isset( $groups[ $untaxed ] ) > 1;
+		$first         = array_key_first( $groups );
+		$fee_args      = array();
+
+		foreach ( $groups as $group => $group_fees ) {
+			$args = $this->combine_fees( $group_fees );
+
+			if ( $several && $untaxed !== $group ) {
+				$args['tax_class'] = substr( $group, strlen( CFWC_Calculator::get_tax_group( true ) ) );
+				$args['name']      = $several_taxed ? self::get_tax_class_fee_name( $args['tax_class'] ) : self::get_taxable_fee_name();
+				// WooCommerce cuts an id made from the name at 200 characters and drops a fee with a known id.
+				$args['id'] = 'cfwc-' . $group;
+			}
+
+			if ( $several ) {
+				// The order meta lists the entries of all fees.
+				$args['cfwc_full_breakdown'] = $fees;
+				$args['cfwc_is_first']       = $first === $group;
+			}
+
+			// The first fee also lists the entries of zero, which have no effect on its tax.
+			if ( $free && $first === $group ) {
+				$args['cfwc_breakdown'] = $several ? array_merge( $group_fees, $free ) : $fees;
+			}
+
+			$fee_args[] = $args;
+		}
+
+		return $fee_args;
+	}
+
+	/**
+	 * Combine fee entries into one cart fee.
+	 *
+	 * @since 1.4.1
+	 * @param array $fees Usable fee entries.
+	 * @return array Arguments for WC_Cart_Fees::add_fee().
+	 */
+	private function combine_fees( $fees ) {
 		$total_amount = 0.0;
 		$any_taxable  = false;
 		$tax_class    = '';
@@ -274,35 +406,92 @@ class CFWC_Loader {
 			}
 		}
 
-		// Add a single combined fee to the cart being calculated, carrying its own breakdown for display and order meta.
-		$added = $cart->fees_api()->add_fee(
-			array(
-				'name'           => __( 'Customs & Import Fees', 'customs-fees-for-woocommerce' ),
-				'amount'         => $total_amount,
-				'taxable'        => $any_taxable,
-				'tax_class'      => $tax_class,
-				'cfwc_breakdown' => $fees,
-			)
+		return array(
+			'name'           => self::get_fee_name(),
+			'amount'         => $total_amount,
+			'taxable'        => $any_taxable,
+			'tax_class'      => $tax_class,
+			'cfwc_breakdown' => $fees,
 		);
+	}
 
-		// The cart already carries a fee of this name, such as one a renewal cart restored
-		// from its order. That fee stands, so the session must not describe ours instead.
-		if ( is_wp_error( $added ) ) {
-			if ( $is_main_cart ) {
-				WC()->session->set( 'cfwc_fees_breakdown', array() );
-			}
-			$this->debug_log( 'Combined Fee Not Added', $added->get_error_message() );
-			return;
+	/**
+	 * Whether a name is one that this plugin gives to a cart fee.
+	 *
+	 * Any text is accepted in place of the tax class name, because the store can rename or delete
+	 * the class after the order that a fee is restored from.
+	 *
+	 * @internal
+	 *
+	 * @since 1.4.1
+	 * @param string $name Fee name.
+	 * @return bool
+	 */
+	public static function is_customs_fee_name( $name ) {
+		$name = (string) $name;
+		if ( self::get_fee_name() === $name || self::get_taxable_fee_name() === $name ) {
+			return true;
 		}
 
-		// Debug log.
-		$this->debug_log(
-			'Added Combined Fee',
-			array(
-				'total'           => $total_amount,
-				'breakdown_count' => count( $fees ),
-			)
-		);
+		$parts  = explode( "\n", self::format_tax_class_fee_name( "\n" ), 2 );
+		$before = $parts[0];
+		$after  = $parts[1] ?? '';
+
+		return strlen( $name ) > strlen( $before . $after )
+			&& ( '' === $before || 0 === strpos( $name, $before ) )
+			&& ( '' === $after || substr( $name, -strlen( $after ) ) === $after );
+	}
+
+	/**
+	 * Name of the only fee, or of the untaxed fee when there are several.
+	 *
+	 * @since 1.4.1
+	 * @return string
+	 */
+	private static function get_fee_name() {
+		return __( 'Customs & Import Fees', 'customs-fees-for-woocommerce' );
+	}
+
+	/**
+	 * Name of the taxed fee beside an untaxed one.
+	 *
+	 * @since 1.4.1
+	 * @return string
+	 */
+	private static function get_taxable_fee_name() {
+		/* translators: %s: Fee name, "Customs & Import Fees". Shoppers see this for the part of the fees that is taxed. */
+		return sprintf( __( '%s (taxable)', 'customs-fees-for-woocommerce' ), self::get_fee_name() );
+	}
+
+	/**
+	 * Name of a taxed fee when several tax classes apply.
+	 *
+	 * @since 1.4.1
+	 * @param string $tax_class Tax class slug, empty for the standard class.
+	 * @return string
+	 */
+	private static function get_tax_class_fee_name( $tax_class ) {
+		$class_name = __( 'Standard rate', 'customs-fees-for-woocommerce' );
+
+		foreach ( WC_Tax::get_tax_rate_classes() as $class ) {
+			if ( $tax_class === $class->slug ) {
+				$class_name = $class->name;
+			}
+		}
+
+		return self::format_tax_class_fee_name( $class_name );
+	}
+
+	/**
+	 * Put a tax class name into the name of a taxed fee.
+	 *
+	 * @since 1.4.1
+	 * @param string $class_name Tax class name.
+	 * @return string
+	 */
+	private static function format_tax_class_fee_name( $class_name ) {
+		/* translators: 1: Fee name, "Customs & Import Fees". 2: Tax class name, such as "Reduced rate". */
+		return sprintf( __( '%1$s (%2$s)', 'customs-fees-for-woocommerce' ), self::get_fee_name(), $class_name );
 	}
 
 	/**
