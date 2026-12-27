@@ -359,7 +359,7 @@ GNU General Public License for more details.
 
 ### Version 1.4.1
 
-- Fix - Rule labels, HS codes and rule IDs that contain quotes or a "<" no longer break the rule editor or the rules table.
+- Fix - Saving the settings no longer deletes all rules when a rule label contains a "<" and quotes, and editing a rule no longer cuts its label at a quote.
 - Add - Stores that used the removed rate presets now see a one-time notice and a "From a removed preset" badge on matching rules, and the settings screen links to official tariff sources.
 
 ### Version 1.4.0
