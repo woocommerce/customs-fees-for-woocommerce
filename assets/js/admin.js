@@ -34,14 +34,19 @@
 
     // No need for tooltip handlers - browser handles title attributes natively.
 
-    // Helper function to escape HTML.
+    // Helper function to escape HTML, safe in text and in quoted attributes.
+    // Like esc_html(), it keeps existing character references, since rule
+    // values stored by sanitize_text_field() can hold them (e.g. "&lt;").
     function escapeHtml(str) {
-      if (!str) {
+      if (str === null || str === undefined) {
         return "";
       }
-      var div = document.createElement("div");
-      div.appendChild(document.createTextNode(str));
-      return div.innerHTML;
+      return String(str)
+        .replace(/&(?!(?:[a-zA-Z][a-zA-Z0-9]*|#[0-9]+|#[xX][0-9a-fA-F]+);)/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
     }
 
     // Helper function to enable the WooCommerce save button.
@@ -854,18 +859,18 @@
       var editRowHtml = "";
 
       // Hidden rule_id field.
-      editRowHtml += '<input type="hidden" class="cfwc-rule-field" data-field="rule_id" value="' + (rule.rule_id || "") + '" />';
+      editRowHtml += '<input type="hidden" class="cfwc-rule-field" data-field="rule_id" value="' + escapeHtml(rule.rule_id || "") + '" />';
 
       // Label input with priority (first column).
       editRowHtml +=
         "<td>" +
         '<input type="text" name="cfwc_rule_label" class="cfwc-rule-field cfwc-rule-field--label" data-field="label" value="' +
-        (rule.label || "") +
+        escapeHtml(rule.label || "") +
         '" placeholder="' +
         (strings.fee_label || "Fee label") +
         '" />' +
         '<input type="number" name="cfwc_rule_priority" class="cfwc-rule-field" data-field="priority" value="' +
-        (rule.priority || 0) +
+        escapeHtml(rule.priority || 0) +
         '" placeholder="Priority (0-100)" title="Higher priority rules are checked first (0-100)" min="0" max="100" />' +
         '<span class="cfwc-field-help cfwc-field-help--inline">Higher numbers = higher priority</span>' +
         "</td>";
@@ -945,7 +950,7 @@
         '<input type="text" name="cfwc_rule_hs_code" class="cfwc-rule-field cfwc-hs-code' +
         (showHsCode ? "" : " is-hidden") +
         '" data-field="hs_code_pattern" value="' +
-        (rule.hs_code_pattern || "") +
+        escapeHtml(rule.hs_code_pattern || "") +
         '" placeholder="HS Code (e.g., 6109* or 61,62)"' +
         (showHsCode ? " required" : "") +
         " />";
@@ -986,7 +991,7 @@
         '<td><input type="number" name="cfwc_rule_rate" class="cfwc-rule-field cfwc-rule-field--rate" data-field="' +
         rateField +
         '" value="' +
-        rateValue +
+        escapeHtml(rateValue) +
         '" step="0.01" required />' +
         '<span class="cfwc-field-required">Required *</span></td>';
 
@@ -1415,7 +1420,7 @@
           if (rule.priority && rule.priority > 0) {
             row +=
               ' <span class="cfwc-priority-meta">(' +
-              rule.priority +
+              (parseInt(rule.priority, 10) || 0) +
               ' <span class="dashicons dashicons-info" ' +
               'title="Higher priority rules are checked first (0-100)"></span>)</span>';
           }
@@ -1435,14 +1440,14 @@
           if (!from && !to) {
             row += "<td><em>All → All</em></td>";
           } else if (!from) {
-            var toName = countries[to] || to;
+            var toName = countries[to] || escapeHtml(to);
             row += "<td>Any → " + toName + "</td>";
           } else if (!to) {
-            var fromName = countries[from] || from;
+            var fromName = countries[from] || escapeHtml(from);
             row += "<td>" + fromName + " → Any</td>";
           } else {
-            var fromName = countries[from] || from;
-            var toName = countries[to] || to;
+            var fromName = countries[from] || escapeHtml(from);
+            var toName = countries[to] || escapeHtml(to);
             row += "<td>" + fromName + " → " + toName + "</td>";
           }
 
@@ -1480,7 +1485,7 @@
             if (rule.hs_code_pattern) {
               criteria.push(
                 '<span class="dashicons dashicons-tag cfwc-criteria-icon"></span> HS: ' +
-                  rule.hs_code_pattern
+                  escapeHtml(rule.hs_code_pattern)
               );
             }
 
@@ -1501,9 +1506,9 @@
 
           // Rate/Amount.
           if (rule.type === "percentage") {
-            row += "<td>" + (rule.rate || 0) + "%</td>";
+            row += "<td>" + (parseFloat(rule.rate) || 0) + "%</td>";
           } else {
-            row += "<td>" + currency_symbol + (rule.amount || 0) + "</td>";
+            row += "<td>" + currency_symbol + (parseFloat(rule.amount) || 0) + "</td>";
           }
 
           // Valuation method badge.

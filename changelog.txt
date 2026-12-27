@@ -1,6 +1,7 @@
 *** Customs Fees for WooCommerce Changelog ***
 
 2026-xx-xx - version 1.4.1
+* Fix   - Saving the settings no longer deletes all rules when a rule label contains a "<" and quotes, and editing a rule no longer cuts its label at a quote.
 * Add   - Stores that used the removed rate presets now see a one-time notice and a "From a removed preset" badge on matching rules, and the settings screen links to official tariff sources.
 * Add   - Stores whose fees can change because of the "Override" fix see a one-time notice that links to the rules.
 * Fix   - The "Override" stacking mode now replaces matching rules with a lower or equal priority. Review the priorities of your override rules, because fees can change.

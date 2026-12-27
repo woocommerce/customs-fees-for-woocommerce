@@ -751,8 +751,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 		</table>
 	</div><!-- .cfwc-rules-table-wrapper -->
 	
-	<!-- Hidden input for rules data -->
-	<input type="hidden" name="cfwc_rules" id="cfwc_rules" value='<?php echo esc_attr( wp_json_encode( $rules ) ); ?>' />
+	<!-- Hidden input for rules data. The JSON_HEX_* flags write every & as \u0026, so entities that sanitize_text_field() stored (such as &quot;) reach admin.js as text instead of being decoded back into JSON syntax. -->
+	<input type="hidden" name="cfwc_rules" id="cfwc_rules" value='<?php echo esc_attr( wp_json_encode( $rules, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ) ); ?>' />
 	<!-- Hidden input to trigger WooCommerce form change detection -->
 	<input type="hidden" name="cfwc_rules_changed" id="cfwc_rules_changed" value="" />
 	<?php wp_nonce_field( 'cfwc_save_rules', 'cfwc_rules_nonce' ); ?>
